@@ -21,3 +21,23 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# project secret env files (use .env.example as template)
+.env
+backend/.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+backend/venv/
+backend/.venv/
+backend/env/
+
+# Django
+*.log
+backend/staticfiles/
+backend/media/
+
+# SQLite
+*.sqlite3

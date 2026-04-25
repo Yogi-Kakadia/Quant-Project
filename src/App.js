@@ -1,25 +1,34 @@
-import logo from './logo.svg';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Provider } from 'react-redux';
+import { store } from './store/index';
+import Layout from './components/Layout/Layout';
+import Dashboard from './pages/Dashboard';
+import NewExperiment from './pages/NewExperiment';
+import ExperimentsList from './pages/ExperimentsList';
+import ExperimentDetail from './pages/ExperimentDetail';
+import Problems from './pages/Problems';
+import Algorithms from './pages/Algorithms';
+import About from './pages/About';
 import './App.css';
 
-function App() {
+export default function App() {
   return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+    <Provider store={store}>
+      <BrowserRouter>
+        <Layout>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/experiments" element={<ExperimentsList />} />
+            <Route path="/experiments/new" element={<NewExperiment />} />
+            <Route path="/experiments/:id" element={<ExperimentDetail />} />
+            <Route path="/problems" element={<Problems />} />
+            <Route path="/algorithms" element={<Algorithms />} />
+            <Route path="/compare" element={<Navigate to="/experiments" replace />} />
+            <Route path="/about" element={<About />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Layout>
+      </BrowserRouter>
+    </Provider>
   );
 }
-
-export default App;
