@@ -2,10 +2,12 @@ import Sidebar from './Sidebar';
 
 export default function Layout({ children }) {
   return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
+    <div className="layout">
       <Sidebar />
-      <main style={{ flex: 1, overflow: 'auto', minHeight: '100vh' }}>
-        {children}
+      <main className="main-area">
+        <div className="page">
+          {children}
+        </div>
       </main>
     </div>
   );

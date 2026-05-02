@@ -1,71 +1,77 @@
 import { NavLink } from 'react-router-dom';
+import {
+  Squares2X2Icon,
+  BeakerIcon,
+  PlusCircleIcon,
+  ChartBarSquareIcon,
+  CpuChipIcon,
+  ChartPieIcon,
+  PresentationChartLineIcon,
+  GlobeAltIcon,
+  Square3Stack3DIcon,
+  InformationCircleIcon,
+} from '@heroicons/react/20/solid';
 
-const nav = [
-  { to: '/', label: 'Dashboard', icon: '⊞' },
-  { to: '/experiments/new', label: 'New Experiment', icon: '+' },
-  { to: '/experiments', label: 'All Experiments', icon: '≡' },
-  { to: '/problems', label: 'Problems', icon: '⚙' },
-  { to: '/algorithms', label: 'Algorithms', icon: '◈' },
-  { to: '/compare', label: 'Compare', icon: '≈' },
-  { to: '/about', label: 'About / Paper', icon: 'ℹ' },
+const coreNav = [
+  { to: '/',               label: 'Dashboard',   icon: Squares2X2Icon },
+  { to: '/experiments/new',label: 'New Run',      icon: PlusCircleIcon },
+  { to: '/experiments',    label: 'Experiments',  icon: BeakerIcon },
+  { to: '/problems',       label: 'Problems',     icon: CpuChipIcon },
+  { to: '/algorithms',     label: 'Algorithms',   icon: ChartBarSquareIcon },
 ];
+
+const financeNav = [
+  { to: '/portfolio',      label: 'Optimizer',    icon: ChartPieIcon },
+  { to: '/analytics',      label: 'Analytics',    icon: PresentationChartLineIcon },
+  { to: '/market',         label: 'Market Data',  icon: GlobeAltIcon },
+  { to: '/hyperspectral',  label: 'Hyperspectral',icon: Square3Stack3DIcon },
+];
+
+const metaNav = [
+  { to: '/about',          label: 'About',        icon: InformationCircleIcon },
+];
+
+function NavGroup({ label, items }) {
+  return (
+    <div className="sidebar-section">
+      {label && <span className="sidebar-section-label">{label}</span>}
+      {items.map(({ to, label: lbl, icon: Icon }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={to === '/'}
+          className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
+        >
+          <Icon style={{ width: 15, height: 15 }} />
+          {lbl}
+        </NavLink>
+      ))}
+    </div>
+  );
+}
 
 export default function Sidebar() {
   return (
-    <aside style={{
-      width: 220,
-      minHeight: '100vh',
-      background: 'var(--bg-secondary)',
-      borderRight: '1px solid var(--border)',
-      display: 'flex',
-      flexDirection: 'column',
-      padding: '1.5rem 0',
-      flexShrink: 0,
-    }}>
-      {/* Logo */}
-      <div style={{ padding: '0 1.25rem 1.5rem' }}>
-        <div style={{
-          fontWeight: 800, fontSize: '1rem', color: 'var(--text-primary)',
-          letterSpacing: '-0.02em',
-        }}>
-          <span style={{ color: 'var(--accent)' }}>PCA</span>-DE Lab
+    <aside className="sidebar">
+      <div className="sidebar-brand">
+        <div className="sidebar-logo-row">
+          <div className="sidebar-logo-icon">P·DE</div>
+          <div>
+            <div className="sidebar-logo-text">PCA-DE Lab</div>
+          </div>
         </div>
-        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-          Multiobjective Optimizer
-        </div>
+        <div className="sidebar-logo-sub" style={{ marginTop: 6 }}>Research Platform</div>
       </div>
 
-      {/* Navigation */}
-      <nav style={{ flex: 1 }}>
-        {nav.map(({ to, label, icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/'}
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem',
-              padding: '0.6rem 1.25rem',
-              color: isActive ? 'var(--accent-hover)' : 'var(--text-secondary)',
-              background: isActive ? 'rgba(99,102,241,0.1)' : 'transparent',
-              borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
-              textDecoration: 'none',
-              fontSize: '0.875rem',
-              fontWeight: isActive ? 600 : 400,
-              transition: 'all 0.15s',
-            })}
-          >
-            <span style={{ fontSize: '1rem', width: 20, textAlign: 'center' }}>{icon}</span>
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+      <NavGroup items={coreNav} />
+      <NavGroup label="Quant Finance" items={financeNav} />
+      <NavGroup items={metaNav} />
 
-      {/* Footer */}
-      <div style={{ padding: '1rem 1.25rem', fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-        Based on Huang et al. (2019)<br />
-        Swarm and Evolutionary Computation
+      <div className="sidebar-footer">
+        <div style={{ fontWeight: 700, color: 'var(--text-2)', marginBottom: 2 }}>
+          Huang et al., 2019
+        </div>
+        PMODE · HECO-PDE
       </div>
     </aside>
   );

@@ -1,70 +1,93 @@
-# Getting Started with Create React App
+# PCA-DE Lab: Multiobjective Optimization Framework
+### Applied to Quantitative Finance & Hyperspectral Remote Sensing
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A world-class research and simulation platform that implements advanced PCA-enhanced evolutionary algorithms (PMODE/HECO-PDE) and applies them to complex real-world problems.
 
-## Available Scripts
+---
 
-In the project directory, you can run:
+## 🌟 Key Features
 
-### `npm start`
+### 1. Advanced Algorithm Library
+- **PMODE & HECO-PDE:** State-of-the-art PCA-guided Differential Evolution.
+- **SPEA2 & JADE:** Strength Pareto and Adaptive DE for scientific benchmarking.
+- **NSGA-II & MODE:** Classic reference baselines.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+### 2. Quantitative Finance Module
+- **End-to-End Pipeline:** Automated `yfinance` data ingestion.
+- **Portfolio Optimization:** Markowitz Mean-Variance, CVaR (Tail Risk), and Black-Litterman models.
+- **Analytics:** Performance attribution (Brinson), Factor exposure, and Equity Curve backtesting.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+### 3. Hyperspectral Research Lab (Thakur Extension)
+- **Wrapper Approach:** Automated Band Selection using SVM/KNN classifiers.
+- **Spectral Visualization:** Interactive spectral signature plots and subset selection.
+- **Dual Objectives:** Optimize for accuracy vs. subset sparsity.
 
-### `npm test`
+### 4. Interactive 3D Visualizations
+- **3D Pareto Fronts:** Rotate and explore the efficient frontier in real-time.
+- **PCA Scree Plots:** Visualize the population geometry and explained variance.
+- **WebSocket Streaming:** Watch algorithms evolve frame-by-frame.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+---
 
-### `npm run build`
+## 🚀 Quick Start Guide
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+### 1. Prerequisites
+- **Python 3.10+**
+- **Node.js 18+**
+- **Redis Server** (required for async tasks and WebSockets)
+- **PostgreSQL** (standard Django setup)
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+### 2. Backend Setup
+```bash
+cd backend
+python -m venv venv
+# Windows: venv\Scripts\activate | Linux: source venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### 3. Initializing Research Data
+Run the following script to populate real stock data (Tech Giants) and initialize the hyperspectral surrogate:
+```bash
+python populate_market_data.py
+```
 
-### `npm run eject`
+### 4. Running the Platform
+You need **three terminal windows** open:
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+**Terminal 1: Django API & WebSockets**
+```bash
+python manage.py runserver
+```
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+**Terminal 2: Celery Worker (Evaluation Engine)**
+```bash
+# Windows:
+celery -A pca_de worker --loglevel=info -P eventlet
+# Linux:
+celery -A pca_de worker --loglevel=info
+```
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+**Terminal 3: React Frontend**
+```bash
+npm install
+npm start
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+---
 
-## Learn More
+## 🔬 Research Context
+This project is based on the research paper:
+> *“Multiobjective Differential Evolution Enhanced with Principle Component Analysis for Constrained Optimization”* (Huang et al., 2019)
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+And extended with the methodology from Dr. Manoj Thakur's work:
+> *“Multiobjective evolutionary algorithm based wrapper approach for hyperspectral band selection”*
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+---
 
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+## 📂 Project Structure
+- `/backend/algorithms`: Core optimization logic (PMODE, SPEA2, etc.)
+- `/backend/market_data`: Financial data fetchers and PCA processors.
+- `/backend/hyperspectral`: Wrapper-based band selection engine.
+- `/src/pages`: Interactive React dashboards and research labs.
+- `/src/components/Charts`: Advanced Plotly.js and Recharts visualizations.

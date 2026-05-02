@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-ChildItem -Path \"c:\\\\Users\\\\YOGI\\\\pca-de-project\" -Recurse -Force | ForEach-Object { $_.FullName } | Sort-Object)",
+      "Bash(npx react-scripts *)",
+      "Bash(npm start *)",
+      "Bash(timeout 15)",
+      "PowerShell(netstat -ano)",
+      "PowerShell(head -5)",
+      "PowerShell(Get-Process -Id 32900)",
+      "PowerShell(Get-Service | Where-Object { $_.Name -match \"postgres|redis|sql\" } | Select-Object Name, Status)",
+      "PowerShell(Test-NetConnection localhost -Port 5432 -InformationLevel Quiet 2>&1)",
+      "PowerShell(Test-NetConnection localhost -Port 6379 -InformationLevel Quiet 2>&1)",
+      "Bash(venv/Scripts/python.exe manage.py migrate --run-syncdb)",
+      "Bash(venv/Scripts/python.exe manage.py runserver 8002)",
+      "Bash(curl -s http://localhost:8002/api/problems/)",
+      "PowerShell(Stop-Process -Id 22052 -Force)",
+      "PowerShell(Stop-Process -Id 32900 -Force)"
+    ]
+  }
+}

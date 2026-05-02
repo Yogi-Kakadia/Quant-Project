@@ -1,131 +1,89 @@
-import {
-  ScatterChart, Scatter, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Legend,
-} from 'recharts';
+import React from 'react';
+import Plot from 'react-plotly.js';
 
-const COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
-
-const CustomTooltip = ({ active, payload }) => {
-  if (!active || !payload?.length) return null;
-  const d = payload[0]?.payload;
-  return (
-    <div style={{
-      background: 'var(--bg-secondary)',
-      border: '1px solid var(--border)',
-      borderRadius: 8,
-      padding: '8px 12px',
-      fontSize: '0.8rem',
-    }}>
-      <div style={{ color: 'var(--text-secondary)', marginBottom: 4 }}>Solution</div>
-      <div>f₁ = <strong>{d?.f1?.toFixed(5)}</strong></div>
-      <div>f₂ = <strong>{d?.f2?.toFixed(5)}</strong></div>
-      {d?.f3 != null && <div>f₃ = <strong>{d.f3?.toFixed(5)}</strong></div>}
-    </div>
-  );
-};
-
-export function ParetoFrontChart({ datasets, title = 'Pareto Front', trueFront = null }) {
-  return (
-    <div className="card" style={{ height: 380 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600 }}>{title}</h3>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-          {datasets.reduce((a, d) => a + (d.data?.length || 0), 0)} solutions
-        </span>
+export function ParetoFrontChart({ data, objectives }) {
+  if (!data || data.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-full text-slate-400 italic font-medium">
+        Simulation active: Evolving Pareto front...
       </div>
-      <ResponsiveContainer width="100%" height={300}>
-        <ScatterChart>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-          <XAxis
-            dataKey="f1"
-            type="number"
-            name="f₁"
-            label={{ value: 'f₁', position: 'insideBottom', offset: -5, fill: '#94a3b8', fontSize: 12 }}
-            tick={{ fill: '#94a3b8', fontSize: 11 }}
-          />
-          <YAxis
-            dataKey="f2"
-            type="number"
-            name="f₂"
-            label={{ value: 'f₂', angle: -90, position: 'insideLeft', fill: '#94a3b8', fontSize: 12 }}
-            tick={{ fill: '#94a3b8', fontSize: 11 }}
-          />
-          <Tooltip content={<CustomTooltip />} />
-          <Legend wrapperStyle={{ fontSize: '0.8rem' }} />
+    );
+  }
 
-          {trueFront && (
-            <Scatter
-              name="True PF"
-              data={trueFront.map(p => ({ f1: p[0], f2: p[1] }))}
-              fill="none"
-              stroke="#64748b"
-              strokeWidth={1.5}
-              line={{ stroke: '#64748b', strokeDasharray: '4 2' }}
-              shape={<></>}
-            />
-          )}
+  const nObjs = data[0].length;
+  const is3D = nObjs === 3;
 
-          {datasets.map((ds, i) => (
-            <Scatter
-              key={ds.name}
-              name={ds.name}
-              data={(ds.data || []).map(p => ({
-                f1: p.f?.[0] ?? p[0],
-                f2: p.f?.[1] ?? p[1],
-                f3: p.f?.[2],
-              }))}
-              fill={COLORS[i % COLORS.length]}
-              fillOpacity={0.8}
-              r={4}
-            />
-          ))}
-        </ScatterChart>
-      </ResponsiveContainer>
+  const trace = {
+    x: data.map(p => p[0]),
+    y: data.map(p => p[1]),
+    mode: 'markers',
+    type: is3D ? 'scatter3d' : 'scatter',
+    marker: {
+      size: is3D ? 6 : 10,
+      color: is3D ? data.map(p => p[2]) : '#4f46e5',
+      colorscale: 'Viridis',
+      opacity: 0.85,
+      line: { color: 'white', width: 1 }
+    },
+    text: data.map((p, i) => `Solution ${i+1}<br>${objectives.map((obj, j) => `${obj}: ${p[j].toFixed(5)}`).join('<br>')}`),
+    hoverinfo: 'text'
+  };
+
+  if (is3D) {
+    trace.z = data.map(p => p[2]);
+  }
+
+  const layout = {
+    autosize: true,
+    paper_bgcolor: 'transparent',
+    plot_bgcolor: 'transparent',
+    margin: { l: 0, r: 0, t: 0, b: 0 },
+    xaxis: { 
+      title: objectives[0], 
+      titlefont: { color: '#94a3b8', size: 10, weight: 'bold' }, 
+      tickfont: { color: '#64748b', size: 10 }, 
+      gridcolor: '#f1f5f9' 
+    },
+    yaxis: { 
+      title: objectives[1], 
+      titlefont: { color: '#94a3b8', size: 10, weight: 'bold' }, 
+      tickfont: { color: '#64748b', size: 10 }, 
+      gridcolor: '#f1f5f9' 
+    },
+    scene: is3D ? {
+      xaxis: { title: objectives[0], backgroundcolor: '#f8fafc', gridcolor: '#e2e8f0', tickfont: { color: '#64748b' } },
+      yaxis: { title: objectives[1], backgroundcolor: '#f8fafc', gridcolor: '#e2e8f0', tickfont: { color: '#64748b' } },
+      zaxis: { title: objectives[2], backgroundcolor: '#f8fafc', gridcolor: '#e2e8f0', tickfont: { color: '#64748b' } },
+    } : undefined
+  };
+
+  return (
+    <div className="w-full h-full">
+      <Plot
+        data={[trace]}
+        layout={layout}
+        useResizeHandler={true}
+        style={{ width: '100%', height: '100%' }}
+        config={{ displayModeBar: true, responsive: true }}
+      />
     </div>
   );
 }
 
-export function LiveParetoChart({ paretoFront, algorithm, generation, trueFront }) {
-  const data = (paretoFront || []).map(p => ({
-    f1: p.f?.[0] ?? p[0],
-    f2: p.f?.[1] ?? p[1],
-  }));
+export default ParetoFrontChart;
+
+export function LiveParetoChart({ paretoFront, algorithm, generation }) {
+  const data = (paretoFront || []).map(p => p.f).filter(Boolean);
+  const objectives = data.length > 0 ? data[0].map((_, i) => `f${i + 1}`) : ['f1', 'f2'];
 
   return (
-    <div className="card" style={{ height: 380 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600 }}>
-          Live Pareto Front — {algorithm}
-        </h3>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-          Gen {generation} · {data.length} solutions
-        </span>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--border-sub)', fontSize: 10, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+        Pareto Front · {algorithm} · Gen {generation}
       </div>
-      <ResponsiveContainer width="100%" height={300}>
-        <ScatterChart>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-          <XAxis dataKey="f1" type="number" name="f₁"
-            label={{ value: 'f₁', position: 'insideBottom', offset: -5, fill: '#94a3b8', fontSize: 12 }}
-            tick={{ fill: '#94a3b8', fontSize: 11 }} />
-          <YAxis dataKey="f2" type="number" name="f₂"
-            label={{ value: 'f₂', angle: -90, position: 'insideLeft', fill: '#94a3b8', fontSize: 12 }}
-            tick={{ fill: '#94a3b8', fontSize: 11 }} />
-          <Tooltip content={<CustomTooltip />} />
-          <Legend wrapperStyle={{ fontSize: '0.8rem' }} />
-          {trueFront && (
-            <Scatter
-              name="True PF"
-              data={trueFront.slice(0, 200).map(p => ({ f1: p[0], f2: p[1] }))}
-              fill="none"
-              stroke="#475569"
-              strokeWidth={1}
-              line
-              shape={<></>}
-            />
-          )}
-          <Scatter name={algorithm} data={data} fill="#6366f1" fillOpacity={0.85} r={4} />
-        </ScatterChart>
-      </ResponsiveContainer>
+      <div style={{ flex: 1 }}>
+        <ParetoFrontChart data={data} objectives={objectives} />
+      </div>
     </div>
   );
 }

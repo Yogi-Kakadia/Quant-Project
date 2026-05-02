@@ -39,12 +39,16 @@ def run_algorithm_task(self, run_id: str):
     from problems.benchmark import get_problem
     from algorithms.core.pca_de import PMODE, HECPDE, MODE, AlgorithmConfig
     from algorithms.core.nsga2 import NSGA2
+    from algorithms.core.spea2 import SPEA2
+    from algorithms.core.jade import JADE
 
     ALGORITHM_MAP = {
         'PMODE': PMODE,
         'HECO-PDE': HECPDE,
         'MODE': MODE,
         'NSGA-II': NSGA2,
+        'SPEA2': SPEA2,
+        'JADE': JADE,
     }
 
     try:

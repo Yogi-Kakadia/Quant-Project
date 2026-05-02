@@ -1,12 +1,21 @@
 import axios from 'axios';
 
-const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
-const WS_BASE = process.env.REACT_APP_WS_URL || 'ws://localhost:8000';
+const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8001/api';
+const WS_BASE = process.env.REACT_APP_WS_URL || 'ws://localhost:8001';
 
 export const api = axios.create({
   baseURL: BASE_URL,
   headers: { 'Content-Type': 'application/json' },
+  timeout: 30000, // 30s timeout for heavy math
 });
+
+api.interceptors.response.use(
+  response => response,
+  error => {
+    console.error('API Error:', error.message);
+    return Promise.reject(error);
+  }
+);
 
 // API helpers
 export const experimentsAPI = {
@@ -36,6 +45,25 @@ export const problemsAPI = {
 export const algorithmsAPI = {
   list: () => api.get('/algorithms/'),
   get: (name) => api.get(`/algorithms/${name}/`),
+};
+
+export const marketAPI = {
+  listAssets: () => api.get('/market/assets/'),
+  getAsset: (id) => api.get(`/market/assets/${id}/`),
+  syncAsset: (id) => api.post(`/market/assets/${id}/sync/`),
+  listUniverses: () => api.get('/market/universes/'),
+  getUniverse: (id) => api.get(`/market/universes/${id}/`),
+  processAnalytics: (id) => api.post(`/market/universes/${id}/process_analytics/`),
+  getLatestCovariance: (id) => api.get(`/market/universes/${id}/latest_covariance/`),
+};
+
+export const portfolioAPI = {
+  listProblems: () => api.get('/portfolio/problems/'),
+  getProblem: (id) => api.get(`/portfolio/problems/${id}/`),
+  createProblem: (data) => api.post('/portfolio/problems/', data),
+  optimize: (id, data) => api.post(`/portfolio/problems/${id}/optimize/`, data),
+  listRuns: () => api.get('/portfolio/runs/'),
+  getRun: (id) => api.get(`/portfolio/runs/${id}/`),
 };
 
 export const createWebSocket = (runId) => {

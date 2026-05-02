@@ -1,141 +1,162 @@
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import {
+  BeakerIcon,
+  PlusCircleIcon,
+  ArrowRightIcon,
+  ChartPieIcon,
+  Square3Stack3DIcon,
+} from '@heroicons/react/20/solid';
 import { fetchExperiments } from '../store/experimentsSlice';
 import StatusBadge from '../components/Common/StatusBadge';
+import PageHeader from '../components/Common/PageHeader';
 
 export default function Dashboard() {
   const dispatch = useDispatch();
   const { list: experiments, loading } = useSelector(s => s.experiments);
 
-  useEffect(() => {
-    dispatch(fetchExperiments());
-  }, [dispatch]);
+  useEffect(() => { dispatch(fetchExperiments()); }, [dispatch]);
 
   const stats = {
-    total: experiments.length,
+    total:     experiments.length,
     completed: experiments.filter(e => e.status === 'completed').length,
-    running: experiments.filter(e => e.status === 'running').length,
-    totalRuns: experiments.reduce((a, e) => a + (e.run_count || 0), 0),
+    running:   experiments.filter(e => e.status === 'running').length,
+    runs:      experiments.reduce((a, e) => a + (e.run_count || 0), 0),
   };
 
   return (
-    <div style={{ padding: '2rem', maxWidth: 1100 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800 }}>
-            PCA-DE Optimization Lab
-          </h1>
-          <p style={{ margin: '6px 0 0', color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
-            Multiobjective Differential Evolution Enhanced with PCA for Constrained Optimization
-          </p>
-        </div>
-        <Link to="/experiments/new" className="btn btn-primary" style={{ textDecoration: 'none' }}>
-          + New Experiment
-        </Link>
-      </div>
+    <div>
+      <PageHeader
+        title="Research Dashboard"
+        subtitle="PCA-guided multiobjective differential evolution platform"
+        actions={
+          <Link to="/experiments/new" className="btn btn-primary">
+            <PlusCircleIcon style={{ width: 14, height: 14 }} />
+            New Experiment
+          </Link>
+        }
+      />
 
       {/* Stats Row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '2rem' }}>
-        {[
-          { label: 'Experiments', value: stats.total, color: 'var(--accent)' },
-          { label: 'Completed', value: stats.completed, color: '#22c55e' },
-          { label: 'Running', value: stats.running, color: '#f59e0b' },
-          { label: 'Total Runs', value: stats.totalRuns, color: '#8b5cf6' },
-        ].map(s => (
-          <div key={s.label} className="metric-card">
-            <div className="metric-label">{s.label}</div>
-            <div className="metric-value" style={{ color: s.color }}>{s.value}</div>
-          </div>
-        ))}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 28 }}>
+        <StatCard label="Total Experiments" value={stats.total} accent />
+        <StatCard label="Completed" value={stats.completed} />
+        <StatCard label="Running" value={stats.running} />
+        <StatCard label="Algorithm Runs" value={stats.runs} />
       </div>
 
-      {/* Algorithm Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem', marginBottom: '2rem' }}>
-        {[
-          {
-            name: 'PMODE',
-            badge: 'PCA-Enhanced',
-            desc: 'Dominance-based DE with PCA-projection operator. NSGA-II style selection.',
-            color: '#6366f1',
-          },
-          {
-            name: 'HECO-PDE',
-            badge: '#1 CEC 2018',
-            desc: 'Decomposition-based (MOEA/D) + PCA mutation + epsilon-constraint + external archive.',
-            color: '#22c55e',
-          },
-          {
-            name: 'MODE',
-            badge: 'Baseline',
-            desc: 'Standard MODE without PCA. Compare to measure PCA benefit.',
-            color: '#f59e0b',
-          },
-          {
-            name: 'NSGA-II',
-            badge: 'Classic EA',
-            desc: 'Reference algorithm — SBX crossover + polynomial mutation.',
-            color: '#ef4444',
-          },
-        ].map(a => (
-          <div key={a.name} className="card" style={{ borderLeft: `3px solid ${a.color}` }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-              <strong style={{ fontSize: '1rem' }}>{a.name}</strong>
-              <span style={{
-                background: `${a.color}22`,
-                color: a.color,
-                padding: '2px 8px',
-                borderRadius: 4,
-                fontSize: '0.7rem',
-                fontWeight: 700,
-              }}>{a.badge}</span>
-            </div>
-            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{a.desc}</p>
-          </div>
-        ))}
-      </div>
+      {/* Main 2-col layout */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 240px', gap: 20, alignItems: 'start' }}>
 
-      {/* Recent Experiments */}
-      <h2 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '1rem' }}>Recent Experiments</h2>
-
-      {loading ? (
-        <div style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: '3rem' }}>Loading...</div>
-      ) : experiments.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: '3rem' }}>
-          <div style={{ fontSize: '2rem', marginBottom: 12 }}>🧪</div>
-          <p style={{ color: 'var(--text-secondary)', margin: 0 }}>
-            No experiments yet. <Link to="/experiments/new" style={{ color: 'var(--accent-hover)' }}>Create your first one</Link>.
-          </p>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {experiments.slice(0, 8).map(exp => (
-            <Link
-              key={exp.id}
-              to={`/experiments/${exp.id}`}
-              style={{ textDecoration: 'none' }}
-            >
-              <div className="card" style={{
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                cursor: 'pointer', transition: 'border-color 0.15s',
-              }}
-                onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent)'}
-                onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
-              >
-                <div>
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>{exp.name}</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                    Problem: <strong style={{ color: 'var(--accent-hover)' }}>{exp.problem_name}</strong>
-                    {' · '}{exp.run_count} run{exp.run_count !== 1 ? 's' : ''}
-                    {' · '}{new Date(exp.created_at).toLocaleDateString()}
-                  </div>
-                </div>
-                <StatusBadge status={exp.status} />
-              </div>
+        {/* Recent Experiments Table */}
+        <div className="card">
+          <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-sub)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span className="section-title" style={{ marginBottom: 0 }}>Recent Experiments</span>
+            <Link to="/experiments" style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 600 }}>
+              View all →
             </Link>
-          ))}
+          </div>
+
+          {loading ? (
+            <div style={{ padding: '48px 0', display: 'flex', justifyContent: 'center' }}>
+              <div className="spinner" />
+            </div>
+          ) : experiments.length === 0 ? (
+            <div className="empty-state">
+              <BeakerIcon className="empty-state-icon" style={{ width: 32, height: 32 }} />
+              <div className="empty-state-title">No experiments yet</div>
+              <div className="empty-state-desc">Create your first experiment to get started.</div>
+            </div>
+          ) : (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Problem</th>
+                  <th>Runs</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {experiments.slice(0, 10).map(exp => (
+                  <tr key={exp.id}>
+                    <td>
+                      <span style={{ fontWeight: 600, color: 'var(--text)' }}>{exp.name}</span>
+                    </td>
+                    <td style={{ color: 'var(--text-2)' }}>{exp.problem_name}</td>
+                    <td style={{ color: 'var(--text-3)' }}>{exp.run_count || 0}</td>
+                    <td><StatusBadge status={exp.status} /></td>
+                    <td style={{ textAlign: 'right' }}>
+                      <Link to={`/experiments/${exp.id}`} className="btn btn-ghost btn-sm">
+                        Open <ArrowRightIcon style={{ width: 12, height: 12 }} />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
-      )}
+
+        {/* Right Panel */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="section-label">Quick Access</div>
+
+          <QuickCard
+            icon={<ChartPieIcon style={{ width: 16, height: 16 }} />}
+            label="Portfolio Optimizer"
+            desc="Run PCA-guided portfolio optimization on real market data"
+            to="/portfolio"
+            color="var(--accent)"
+          />
+          <QuickCard
+            icon={<Square3Stack3DIcon style={{ width: 16, height: 16 }} />}
+            label="Hyperspectral Lab"
+            desc="Multiobjective imaging analysis and classification"
+            to="/hyperspectral"
+            color="var(--green)"
+          />
+          <QuickCard
+            icon={<BeakerIcon style={{ width: 16, height: 16 }} />}
+            label="New Benchmark Run"
+            desc="Test PMODE or HECO-PDE on ZDT, DTLZ, or CEC2017"
+            to="/experiments/new"
+            color="var(--amber)"
+          />
+        </div>
+      </div>
     </div>
+  );
+}
+
+function StatCard({ label, value, accent }) {
+  return (
+    <div className="stat-card">
+      <div className="stat-value" style={accent ? { color: 'var(--accent)' } : {}}>
+        {value}
+      </div>
+      <div className="stat-label">{label}</div>
+    </div>
+  );
+}
+
+function QuickCard({ icon, label, desc, to, color }) {
+  return (
+    <Link to={to} style={{ textDecoration: 'none' }}>
+      <div
+        className="card"
+        style={{ padding: 14, cursor: 'pointer', transition: 'border-color 0.15s' }}
+        onMouseEnter={e => e.currentTarget.style.borderColor = color}
+        onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <span style={{ color }}>{icon}</span>
+          <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text)' }}>{label}</span>
+        </div>
+        <p style={{ fontSize: 11, color: 'var(--text-3)', margin: 0, lineHeight: 1.5 }}>{desc}</p>
+      </div>
+    </Link>
   );
 }

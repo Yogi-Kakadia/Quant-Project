@@ -25,6 +25,10 @@ INSTALLED_APPS = [
     'algorithms',
     'problems',
     'experiments',
+    'market_data',
+    'portfolio',
+    'analytics',
+    'hyperspectral',
 ]
 
 MIDDLEWARE = [
