@@ -82,15 +82,37 @@ class PCAProjector:
         alpha = 0.5
         return alpha * v_standard + (1 - alpha) * v_pca
 
-    def get_info(self) -> dict:
+    def get_info(self, population: Optional[List[Individual]] = None) -> dict:
         if self.pca is None:
             return {}
-        return {
+        
+        info = {
             'explained_variance_ratio': self.explained_variance_ratio_.tolist(),
             'n_components': int(self.components_.shape[0]),
             'total_variance_explained': float(self.explained_variance_ratio_.sum()),
             'components_shape': list(self.components_.shape),
         }
+
+        # If population provided, include a projection of a sample for "geometry" visualization
+        if population:
+            X = np.array([ind.x for ind in population])
+            # Sample max 100 points for performance
+            if len(X) > 100:
+                indices = np.random.choice(len(X), 100, replace=False)
+                X_sample = X[indices]
+                feasible_sample = [population[i].feasible for i in indices]
+            else:
+                X_sample = X
+                feasible_sample = [ind.feasible for ind in population]
+            
+            # Project onto first 2 or 3 components
+            X_pca = self.pca.transform(X_sample)
+            info['projected_population'] = [
+                {'coords': row.tolist(), 'feasible': feat}
+                for row, feat in zip(X_pca, feasible_sample)
+            ]
+            
+        return info
 
 
 # ---------------------------------------------------------------------------
@@ -141,7 +163,7 @@ class PMODE(BaseOptimizer):
             self.population = self._select_next(fronts, self.config.pop_size)
 
             metrics = self._compute_metrics()
-            pca_info = self.projector.get_info()
+            pca_info = self.projector.get_info(self.population)
             snap = self.snapshot(self.ALG_NAME, metrics, pca_info)
             self.history.append(snap)
 
@@ -194,41 +216,6 @@ class PMODE(BaseOptimizer):
                 selected.extend(front_sorted[:remaining])
                 break
         return selected
-
-    def _compute_metrics(self) -> dict:
-        pareto = self.get_pareto_front(self.population)
-        if not pareto:
-            return {'hypervolume': 0.0, 'n_pareto': 0,
-                    'n_feasible': 0, 'avg_violation': 0.0}
-        pf_arr = np.array([ind.f for ind in pareto])
-        n_feasible = sum(1 for ind in self.population if ind.feasible)
-        violations = [ind.total_violation for ind in self.population
-                      if not ind.feasible]
-        avg_viol = float(np.mean(violations)) if violations else 0.0
-
-        ref_point = None
-        if hasattr(self.problem, 'reference_point'):
-            ref_point = np.array(self.problem.reference_point)
-
-        hv = compute_hypervolume(pf_arr, ref_point) if ref_point is not None else 0.0
-
-        true_pf = None
-        if hasattr(self.problem, 'true_pareto_front'):
-            true_pf = self.problem.true_pareto_front()
-
-        igd = compute_igd(pf_arr, true_pf) if true_pf is not None else None
-        gd = compute_gd(pf_arr, true_pf) if true_pf is not None else None
-        spread = compute_spread(pf_arr) if len(pf_arr) > 2 else None
-
-        return {
-            'hypervolume': float(hv),
-            'n_pareto': len(pareto),
-            'n_feasible': n_feasible,
-            'avg_violation': avg_viol,
-            'igd': float(igd) if igd is not None else None,
-            'gd': float(gd) if gd is not None else None,
-            'spread': float(spread) if spread is not None else None,
-        }
 
 
 # ---------------------------------------------------------------------------
@@ -323,6 +310,8 @@ class HECPDE(BaseOptimizer):
             return
         to_remove = []
         for i, arch_ind in enumerate(self.archive):
+            if np.allclose(ind.f, arch_ind.f, rtol=1e-10, atol=1e-12):
+                return
             if arch_ind.dominates(ind):
                 return
             if ind.dominates(arch_ind):
@@ -396,10 +385,9 @@ class HECPDE(BaseOptimizer):
                         self.population[j] = offspring
 
             metrics = self._compute_metrics()
-            pca_info = self.projector.get_info()
+            pca_info = self.projector.get_info(self.population)
             snap = self.snapshot(self.ALG_NAME, metrics, pca_info)
-            snap.pareto_front = [{'x': a.x.tolist(), 'f': a.f.tolist()}
-                                  for a in self.archive]
+            snap.pareto_front = self.serialize_front(self.get_pareto_front(self.archive))
             self.history.append(snap)
             if callback:
                 callback(snap)
@@ -411,39 +399,6 @@ class HECPDE(BaseOptimizer):
         jrand = self.rng.integers(0, d)
         mask[jrand] = True
         return np.where(mask, v, x)
-
-    def _compute_metrics(self) -> dict:
-        pareto = [ind for ind in self.archive if ind.feasible]
-        if not pareto:
-            pareto = self.get_pareto_front(self.population)
-        n_feasible = sum(1 for ind in self.population if ind.feasible)
-        violations = [ind.total_violation for ind in self.population
-                      if not ind.feasible]
-        avg_viol = float(np.mean(violations)) if violations else 0.0
-
-        pf_arr = np.array([ind.f for ind in pareto]) if pareto else np.array([])
-        ref_point = getattr(self.problem, 'reference_point', None)
-        hv = (compute_hypervolume(pf_arr, np.array(ref_point))
-              if ref_point is not None and len(pf_arr) > 0 else 0.0)
-
-        true_pf = None
-        if hasattr(self.problem, 'true_pareto_front'):
-            true_pf = self.problem.true_pareto_front()
-
-        igd = compute_igd(pf_arr, true_pf) if true_pf is not None and len(pf_arr) > 0 else None
-        gd = compute_gd(pf_arr, true_pf) if true_pf is not None and len(pf_arr) > 0 else None
-        spread = compute_spread(pf_arr) if len(pf_arr) > 2 else None
-
-        return {
-            'hypervolume': float(hv),
-            'n_pareto': len(pareto),
-            'n_feasible': n_feasible,
-            'avg_violation': avg_viol,
-            'epsilon': float(self.epsilon),
-            'igd': float(igd) if igd is not None else None,
-            'gd': float(gd) if gd is not None else None,
-            'spread': float(spread) if spread is not None else None,
-        }
 
 
 # ---------------------------------------------------------------------------

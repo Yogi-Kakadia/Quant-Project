@@ -5,6 +5,7 @@ from .models import PortfolioProblem, PortfolioOptimizationRun
 from .serializers import PortfolioProblemSerializer, PortfolioOptimizationRunSerializer
 from experiments.models import Experiment, AlgorithmRun
 from algorithms.tasks import run_algorithm_task
+from market_data.processors import FinancialProcessor
 
 class PortfolioProblemViewSet(viewsets.ModelViewSet):
     queryset = PortfolioProblem.objects.all()
@@ -18,6 +19,20 @@ class PortfolioProblemViewSet(viewsets.ModelViewSet):
             'pop_size': 100,
             'max_gen': 500,
         })
+
+        if problem.universe.assets.count() < 2:
+            return Response(
+                {'error': 'Select a universe with at least two assets.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not problem.universe.covariance_matrices.exists():
+            cov_obj = FinancialProcessor.process_universe(problem.universe)
+            if not cov_obj:
+                return Response(
+                    {'error': 'Insufficient market price history for portfolio optimization.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
         
         # 1. Create Experiment
         experiment = Experiment.objects.create(
@@ -29,7 +44,6 @@ class PortfolioProblemViewSet(viewsets.ModelViewSet):
                 'constraints': problem.constraints,
                 **problem.parameters
             },
-            n_runs=1
         )
         
         # 2. Create Algorithm Run
@@ -50,11 +64,13 @@ class PortfolioProblemViewSet(viewsets.ModelViewSet):
         )
         
         # 4. Trigger Celery Task
-        run_algorithm_task.delay(str(run.id))
+        task = run_algorithm_task.delay(str(run.id))
+        run.celery_task_id = task.id
+        run.save(update_fields=['celery_task_id'])
         
         return Response({
-            'experiment_id': experiment.id,
-            'run_id': run.id,
+            'experiment_id': str(experiment.id),
+            'run_id': str(run.id),
             'status': 'Optimization triggered'
         }, status=status.HTTP_201_CREATED)
 

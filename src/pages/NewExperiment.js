@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { createExperiment, addRunToExperiment } from '../store/experimentsSlice';
@@ -86,17 +86,16 @@ export default function NewExperiment() {
           { n: 2, label: 'Algorithms' },
           { n: 3, label: 'Review' },
         ].map(({ n, label }, i) => (
-          <>
+          <React.Fragment key={n}>
             <button
-              key={n}
               className={`step-item${step === n ? ' active' : step > n ? ' done' : ''}`}
               onClick={() => n < step && setStep(n)}
             >
               <div className="step-num">{step > n ? '✓' : n}</div>
               {label}
             </button>
-            {i < 2 && <div className="step-divider" key={`d${n}`} />}
-          </>
+            {i < 2 && <div className="step-divider" />}
+          </React.Fragment>
         ))}
       </div>
 

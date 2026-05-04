@@ -1,32 +1,42 @@
-@import "tailwindcss";
-
 /* ======================================================
-   Design Tokens
+   Design Tokens — Light Blue Research Lab Aesthetic
    ====================================================== */
 :root {
-  --bg:         #f8fafc;
-  --surface:    #ffffff;
-  --border:     #e2e8f0;
-  --border-sub: #f1f5f9;
+  /* Background layers */
+  --bg-deep:   #f8fafc;   /* Slate 50 — main background */
+  --bg:        #ffffff;   /* base page background */
+  --bg-card:   #ffffff;   /* card surfaces */
+  --bg-hover:  #f0f9ff;   /* Sky 50 — hover state */
+  --bg-active: #e0f2fe;   /* Sky 100 — active/selected state */
 
-  --text:       #0f172a;
-  --text-2:     #475569;
-  --text-3:     #94a3b8;
+  /* Borders */
+  --border:    #e2e8f0;   /* Slate 200 — standard borders */
+  --border-sub:#f1f5f9;   /* Slate 100 — subtle inner borders */
+  --border-hi: #bae6fd;   /* Sky 200 — highlighted borders */
 
-  --accent:     #4f46e5;
-  --accent-hov: #4338ca;
-  --accent-bg:  #eef2ff;
+  /* Text */
+  --text:      #0f172a;   /* Slate 900 — primary */
+  --text-2:    #334155;   /* Slate 700 — secondary */
+  --text-3:    #94a3b8;   /* Slate 400 — tertiary */
+  --text-inv:  #ffffff;   /* inverted — on accent */
 
-  --green:      #059669;
-  --green-bg:   #d1fae5;
-  --amber:      #d97706;
-  --amber-bg:   #fef3c7;
-  --red:        #dc2626;
-  --red-bg:     #fee2e2;
+  /* Accent (Sky Blue) */
+  --accent:    #0ea5e9;
+  --accent-2:  #38bdf8;
+  --accent-dim:#0284c7;
+  --accent-bg: #f0f9ff;
 
+  /* Status colors */
+  --success:   #10b981;
+  --warning:   #f59e0b;
+  --error:     #ef4444;
+  --info:      #0ea5e9;
+  --running:   #8b5cf6;
+
+  /* Spacing & Sizes */
   --sidebar-w:  220px;
-  --sh-sm: 0 1px 3px 0 rgb(0 0 0 / .06), 0 1px 2px -1px rgb(0 0 0 / .06);
-  --sh-md: 0 4px 8px -2px rgb(0 0 0 / .08), 0 2px 4px -2px rgb(0 0 0 / .05);
+  --sh-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --sh-md: 0 4px 6px -1px rgba(0,0,0,0.1);
 }
 
 /* ======================================================
@@ -37,7 +47,7 @@
 body {
   margin: 0;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  background: var(--bg);
+  background: var(--bg-deep);
   color: var(--text);
   font-size: 13px;
   line-height: 1.55;
@@ -55,17 +65,18 @@ input, select, textarea { font-family: inherit; }
   display: flex;
   height: 100vh;
   overflow: hidden;
+  background: var(--bg-deep);
 }
 
 .main-area {
   flex: 1;
   overflow-y: auto;
-  background: var(--bg);
+  background: var(--bg-deep);
 }
 
 .page {
-  padding: 28px 28px 48px;
-  max-width: 1320px;
+  padding: 24px 32px 64px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 
@@ -75,7 +86,7 @@ input, select, textarea { font-family: inherit; }
 .sidebar {
   width: var(--sidebar-w);
   flex-shrink: 0;
-  background: var(--surface);
+  background: var(--bg);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -83,7 +94,7 @@ input, select, textarea { font-family: inherit; }
 }
 
 .sidebar-brand {
-  padding: 18px 14px 14px;
+  padding: 24px 20px 20px;
   border-bottom: 1px solid var(--border-sub);
 }
 
@@ -153,13 +164,13 @@ input, select, textarea { font-family: inherit; }
 }
 
 .sidebar-link:hover {
-  background: var(--bg);
+  background: var(--bg-hover);
   color: var(--text);
 }
 
 .sidebar-link.active {
   background: var(--accent-bg);
-  color: var(--accent);
+  color: var(--accent-2);
   font-weight: 600;
 }
 
@@ -193,7 +204,7 @@ input, select, textarea { font-family: inherit; }
   letter-spacing: 0.06em;
   margin-bottom: 10px;
 }
-.breadcrumb a:hover { color: var(--accent); }
+.breadcrumb a:hover { color: var(--accent-2); }
 .breadcrumb-sep { color: var(--border); }
 
 .page-title {
@@ -214,9 +225,9 @@ input, select, textarea { font-family: inherit; }
    Card
    ====================================================== */
 .card {
-  background: var(--surface);
+  background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   box-shadow: var(--sh-sm);
 }
 
@@ -250,13 +261,13 @@ input, select, textarea { font-family: inherit; }
   justify-content: center;
   gap: 6px;
   border: none;
-  border-radius: 6px;
+  border-radius: 7px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   padding: 6px 14px;
   height: 32px;
-  transition: background 0.12s, opacity 0.12s, box-shadow 0.12s;
+  transition: all 0.15s;
   white-space: nowrap;
   text-decoration: none;
   line-height: 1;
@@ -267,14 +278,14 @@ input, select, textarea { font-family: inherit; }
 .btn-primary   { background: var(--accent);  color: white; }
 .btn-primary:hover:not(:disabled)   { background: var(--accent-hov); }
 
-.btn-secondary { background: var(--surface); color: var(--text-2); border: 1px solid var(--border); }
-.btn-secondary:hover:not(:disabled) { background: var(--bg); color: var(--text); }
+.btn-secondary { background: var(--bg-hover); color: var(--text-2); border: 1px solid var(--border); }
+.btn-secondary:hover:not(:disabled) { background: var(--bg-active); color: var(--text); }
 
-.btn-danger  { background: var(--red-bg); color: var(--red); }
-.btn-danger:hover:not(:disabled)  { background: #fecaca; }
+.btn-danger  { background: #450a0a; color: #f87171; border: 1px solid #7f1d1d; }
+.btn-danger:hover:not(:disabled)  { background: #7f1d1d; color: white; }
 
 .btn-ghost { background: transparent; color: var(--text-2); }
-.btn-ghost:hover:not(:disabled)   { background: var(--bg); color: var(--text); }
+.btn-ghost:hover:not(:disabled)   { background: var(--bg-hover); color: var(--text); }
 
 .btn-sm { height: 26px; padding: 0 10px; font-size: 11px; }
 .btn-lg { height: 40px; padding: 0 20px; font-size: 13px; font-weight: 700; }
@@ -296,7 +307,7 @@ input, select, textarea { font-family: inherit; }
   width: 100%;
   height: 32px;
   padding: 0 10px;
-  background: var(--surface);
+  background: var(--bg-deep);
   border: 1px solid var(--border);
   border-radius: 6px;
   font-size: 13px;
@@ -307,13 +318,13 @@ input, select, textarea { font-family: inherit; }
 .input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
 }
 
 .input::placeholder { color: var(--text-3); }
 
 textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
-select.input   { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+select.input   { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748b' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
 
 .form-row     { display: grid; gap: 14px; }
 .form-row-2   { grid-template-columns: 1fr 1fr; }
@@ -328,25 +339,25 @@ select.input   { cursor: pointer; appearance: none; background-image: url("data:
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border-radius: 100px;
+  border-radius: 6px;
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-.badge-running   { background: #e0e7ff; color: #4338ca; }
-.badge-completed { background: var(--green-bg); color: var(--green); }
-.badge-pending   { background: var(--bg); color: var(--text-2); border: 1px solid var(--border); }
-.badge-failed    { background: var(--red-bg); color: var(--red); }
-.badge-cancelled { background: #f1f5f9; color: #64748b; }
-.badge-created   { background: var(--bg); color: var(--text-2); border: 1px solid var(--border); }
+.badge-running   { background: #2d1f5e; color: #a78bfa; }
+.badge-completed { background: #14532d; color: #4ade80; }
+.badge-pending   { background: var(--bg-hover); color: var(--text-2); border: 1px solid var(--border); }
+.badge-failed    { background: #450a0a; color: #f87171; }
+.badge-cancelled { background: #1c1917; color: #78716c; }
+.badge-created   { background: var(--bg-hover); color: var(--text-2); border: 1px solid var(--border); }
 
 /* ======================================================
    Metric Card
    ====================================================== */
 .metric-card {
-  background: var(--surface);
+  background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px 14px;
@@ -397,7 +408,7 @@ select.input   { cursor: pointer; appearance: none; background-image: url("data:
 }
 
 .tab-btn:hover { color: var(--text); }
-.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-btn.active { color: var(--accent-2); border-bottom-color: var(--accent-2); }
 
 /* ======================================================
    Stepper
@@ -424,9 +435,9 @@ select.input   { cursor: pointer; appearance: none; background-image: url("data:
   transition: background 0.1s, color 0.1s;
 }
 
-.step-item:hover:not(.active) { background: var(--bg); color: var(--text-2); }
-.step-item.active   { background: var(--accent-bg); color: var(--accent); }
-.step-item.done     { color: var(--green); }
+.step-item:hover:not(.active) { background: var(--bg-hover); color: var(--text-2); }
+.step-item.active   { background: var(--accent-bg); color: var(--accent-2); }
+.step-item.done     { color: var(--success); }
 
 .step-num {
   width: 20px;
@@ -442,7 +453,7 @@ select.input   { cursor: pointer; appearance: none; background-image: url("data:
   flex-shrink: 0;
 }
 .step-item.active .step-num { background: var(--accent); color: white; }
-.step-item.done   .step-num { background: var(--green);  color: white; }
+.step-item.done   .step-num { background: var(--success);  color: white; }
 
 .step-divider { flex: 0 0 24px; height: 1px; background: var(--border); margin: 0 2px; }
 
@@ -464,14 +475,14 @@ select.input   { cursor: pointer; appearance: none; background-image: url("data:
   border-bottom: 1px solid var(--border);
 }
 .data-table td { padding: 10px 14px; border-bottom: 1px solid var(--border-sub); color: var(--text); }
-.data-table tbody tr:hover td { background: var(--bg); }
+.data-table tbody tr:hover td { background: var(--bg-hover); }
 .data-table tbody tr:last-child td { border-bottom: none; }
 
 /* ======================================================
    Progress
    ====================================================== */
-.progress-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
-.progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s ease; }
+.progress-bar { height: 8px; background: var(--bg-deep); border-radius: 4px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent) 0%, #6ee7b7 100%); border-radius: 4px; transition: width 0.4s ease; }
 
 /* ======================================================
    Problem / Algorithm Pick Cards
@@ -482,10 +493,10 @@ select.input   { cursor: pointer; appearance: none; background-image: url("data:
   border: 1.5px solid var(--border);
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
-  background: var(--surface);
+  background: var(--bg-card);
 }
-.pick-card:hover { border-color: #c7d2fe; }
-.pick-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.08); }
+.pick-card:hover { border-color: var(--border-hi); }
+.pick-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1); }
 
 .algo-pill {
   padding: 5px 14px;
@@ -495,17 +506,17 @@ select.input   { cursor: pointer; appearance: none; background-image: url("data:
   font-weight: 700;
   cursor: pointer;
   transition: all 0.12s;
-  background: var(--surface);
+  background: var(--bg-card);
   color: var(--text-2);
 }
-.algo-pill:hover { border-color: #c7d2fe; color: var(--text); }
+.algo-pill:hover { border-color: var(--border-hi); color: var(--text); }
 .algo-pill.selected { background: var(--accent); border-color: var(--accent); color: white; }
 
 /* ======================================================
    Stat Card (Dashboard)
    ====================================================== */
 .stat-card {
-  background: var(--surface);
+  background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 14px 16px;
@@ -542,7 +553,7 @@ select.input   { cursor: pointer; appearance: none; background-image: url("data:
   text-align: center;
   color: var(--text-3);
 }
-.empty-state-icon { margin-bottom: 16px; opacity: 0.4; }
+.empty-state-icon { margin-bottom: 16px; opacity: 0.3; }
 .empty-state-title { font-size: 14px; font-weight: 700; color: var(--text-2); margin-bottom: 6px; }
 .empty-state-desc  { font-size: 12px; color: var(--text-3); }
 
@@ -567,10 +578,10 @@ select.input   { cursor: pointer; appearance: none; background-image: url("data:
 /* ======================================================
    Scrollbar
    ====================================================== */
-::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
 
 /* ======================================================
    Animations

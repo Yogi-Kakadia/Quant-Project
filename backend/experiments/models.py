@@ -59,6 +59,7 @@ class AlgorithmRun(models.Model):
     # Final results (populated on completion)
     final_hypervolume = models.FloatField(null=True, blank=True)
     final_igd = models.FloatField(null=True, blank=True)
+    final_igd_plus = models.FloatField(null=True, blank=True)
     final_gd = models.FloatField(null=True, blank=True)
     final_spread = models.FloatField(null=True, blank=True)
     final_n_pareto = models.IntegerField(null=True, blank=True)
@@ -96,6 +97,7 @@ class Generation(models.Model):
     # Per-generation metrics
     hypervolume = models.FloatField(null=True, blank=True)
     igd = models.FloatField(null=True, blank=True)
+    igd_plus = models.FloatField(null=True, blank=True)
     gd = models.FloatField(null=True, blank=True)
     spread = models.FloatField(null=True, blank=True)
     spacing = models.FloatField(null=True, blank=True)
@@ -116,6 +118,10 @@ class Generation(models.Model):
     class Meta:
         ordering = ['generation_number']
         unique_together = ['run', 'generation_number']
+        indexes = [
+            models.Index(fields=['run', 'generation_number']),
+            models.Index(fields=['run', '-generation_number']),
+        ]
 
     def __str__(self):
         return f"Gen {self.generation_number} of {self.run}"

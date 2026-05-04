@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -8,7 +8,7 @@ import {
   RocketLaunchIcon,
 } from '@heroicons/react/20/solid';
 import { fetchUniverses, fetchUniverseDetail } from '../store/marketSlice';
-import { optimizePortfolio } from '../store/portfolioSlice';
+import { createAndOptimizePortfolio } from '../store/portfolioSlice';
 import PageHeader from '../components/Common/PageHeader';
 
 const ALGOS = ['HECO-PDE', 'PMODE', 'NSGA-II', 'MODE'];
@@ -25,7 +25,9 @@ export default function Portfolio() {
   const navigate = useNavigate();
 
   const { universes, currentUniverse } = useSelector(s => s.market);
-  const { loading: optimizing } = useSelector(s => s.portfolio);
+  const { loading: optimizing, error: optimizeError } = useSelector(s => s.portfolio);
+  const [objectives, setObjectives] = useState(['return', 'variance']);
+  const [constraints, setConstraints] = useState(['budget', 'long_only', 'max_weight']);
 
   const [config, setConfig] = useState({
     algorithm: 'HECO-PDE',
@@ -37,12 +39,25 @@ export default function Portfolio() {
 
   const handleLaunch = async () => {
     if (!currentUniverse) return;
-    const resultAction = await dispatch(optimizePortfolio({
-      id: currentUniverse.id,
+    const objectivePayload = objectives.map(id => ({
+      name: id,
+      direction: id === 'return' || id === 'esg' ? 'max' : 'min',
+      ...(id === 'cvar' ? { alpha: 0.05 } : {}),
+    }));
+    const constraintPayload = constraints.map(id => (
+      id === 'budget' ? { type: 'budget', value: 1.0, tolerance: 0.05 }
+      : id === 'max_weight' ? { type: 'max_weight', value: 0.2 }
+      : { type: id }
+    ));
+
+    const resultAction = await dispatch(createAndOptimizePortfolio({
+      universe: currentUniverse,
+      objectives: objectivePayload,
+      constraints: constraintPayload,
       algorithm: config.algorithm,
       config: { pop_size: config.pop_size, max_gen: config.max_gen },
     }));
-    if (optimizePortfolio.fulfilled.match(resultAction)) {
+    if (createAndOptimizePortfolio.fulfilled.match(resultAction)) {
       navigate(`/experiments/${resultAction.payload.experiment_id}`);
     }
   };
@@ -59,17 +74,16 @@ export default function Portfolio() {
       {/* Stepper */}
       <div className="stepper">
         {STEPS.map((s, i) => (
-          <>
+          <React.Fragment key={s.id}>
             <button
-              key={s.id}
               className={`step-item${activeStep === s.id ? ' active' : stepIndex > i ? ' done' : ''}`}
               onClick={() => stepIndex > i && setActiveStep(s.id)}
             >
               <div className="step-num">{stepIndex > i ? '✓' : i + 1}</div>
               {s.label}
             </button>
-            {i < STEPS.length - 1 && <div className="step-divider" key={`d${i}`} />}
-          </>
+            {i < STEPS.length - 1 && <div className="step-divider" />}
+          </React.Fragment>
         ))}
       </div>
 
@@ -83,7 +97,14 @@ export default function Portfolio() {
           />
         )}
         {activeStep === 'constraints' && (
-          <ObjectivesStep onNext={() => setActiveStep('algorithm')} onBack={() => setActiveStep('universe')} />
+          <ObjectivesStep
+            objectives={objectives}
+            setObjectives={setObjectives}
+            constraints={constraints}
+            setConstraints={setConstraints}
+            onNext={() => setActiveStep('algorithm')}
+            onBack={() => setActiveStep('universe')}
+          />
         )}
         {activeStep === 'algorithm' && (
           <AlgorithmStep
@@ -92,6 +113,8 @@ export default function Portfolio() {
             onLaunch={handleLaunch}
             onBack={() => setActiveStep('constraints')}
             optimizing={optimizing}
+            error={optimizeError}
+            disabled={!currentUniverse || (currentUniverse.asset_count ?? 0) < 2}
           />
         )}
       </div>
@@ -131,6 +154,13 @@ function UniverseStep({ universes, currentUniverse, onSelect, onNext }) {
         <p style={{ fontSize: 12, color: 'var(--text-2)', lineHeight: 1.6, margin: 0 }}>
           {currentUniverse?.description || 'Select a universe to see details.'}
         </p>
+        {currentUniverse && (
+          <div style={{ fontSize: 11, color: 'var(--text-3)', lineHeight: 1.7 }}>
+            <div><b style={{ color: 'var(--text-2)' }}>{currentUniverse.asset_count}</b> assets</div>
+            <div><b style={{ color: 'var(--text-2)' }}>{currentUniverse.analytics_status?.assets_with_prices ?? 0}</b> with price history</div>
+            <div>{currentUniverse.analytics_status?.has_covariance ? 'Risk matrix ready' : 'Risk matrix will be computed on launch'}</div>
+          </div>
+        )}
         <button disabled={!currentUniverse} onClick={onNext} className="btn btn-primary" style={{ marginTop: 8 }}>
           Configure Objectives →
         </button>
@@ -152,10 +182,7 @@ const CONSTRAINTS = [
   { id: 'max_weight',label: 'Max 20% Position',   desc: 'wᵢ ≤ 0.20 for all i' },
 ];
 
-function ObjectivesStep({ onNext, onBack }) {
-  const [objectives, setObjectives] = useState(['return', 'variance']);
-  const [constraints, setConstraints] = useState(['budget', 'long_only']);
-
+function ObjectivesStep({ objectives, setObjectives, constraints, setConstraints, onNext, onBack }) {
   const toggle = (arr, setArr, id) =>
     setArr(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
@@ -227,7 +254,7 @@ function ToggleRow({ label, desc, active, onChange }) {
   );
 }
 
-function AlgorithmStep({ config, setConfig, onLaunch, onBack, optimizing }) {
+function AlgorithmStep({ config, setConfig, onLaunch, onBack, optimizing, error, disabled }) {
   return (
     <div style={{ maxWidth: 460 }}>
       <div className="card card-body-lg" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -258,7 +285,17 @@ function AlgorithmStep({ config, setConfig, onLaunch, onBack, optimizing }) {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-          <button className="btn btn-primary btn-lg" style={{ width: '100%', gap: 8 }} disabled={optimizing} onClick={onLaunch}>
+          {error && (
+            <div style={{ fontSize: 11, color: 'var(--error)', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 6, padding: '8px 10px' }}>
+              {error}
+            </div>
+          )}
+          {disabled && (
+            <div style={{ fontSize: 11, color: 'var(--text-3)', background: 'var(--bg)', border: '1px solid var(--border-sub)', borderRadius: 6, padding: '8px 10px' }}>
+              Select a universe with at least two assets before running optimization.
+            </div>
+          )}
+          <button className="btn btn-primary btn-lg" style={{ width: '100%', gap: 8 }} disabled={optimizing || disabled} onClick={onLaunch}>
             {optimizing
               ? <><div className="spinner spinner-sm" />Launching...</>
               : <><RocketLaunchIcon style={{ width: 16, height: 16 }} />Run Optimization</>

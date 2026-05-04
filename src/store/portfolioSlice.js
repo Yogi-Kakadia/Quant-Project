@@ -16,6 +16,29 @@ export const optimizePortfolio = createAsyncThunk('portfolio/optimize', async ({
   return response.data;
 });
 
+export const createAndOptimizePortfolio = createAsyncThunk(
+  'portfolio/createAndOptimize',
+  async ({ universe, objectives, constraints, algorithm, config }, { rejectWithValue }) => {
+    try {
+      const problemResponse = await portfolioAPI.createProblem({
+        name: `${universe.name} Portfolio`,
+        description: `Multi-objective allocation for ${universe.name}`,
+        universe: universe.id,
+        problem_type: 'multi_objective',
+        objectives,
+        constraints,
+        parameters: {
+          lookback_days: universe.lookback_days,
+        },
+      });
+      const response = await portfolioAPI.optimize(problemResponse.data.id, { algorithm, config });
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.error || error.message);
+    }
+  }
+);
+
 const portfolioSlice = createSlice({
   name: 'portfolio',
   initialState: {
@@ -47,6 +70,17 @@ const portfolioSlice = createSlice({
       .addCase(optimizePortfolio.rejected, (state, action) => {
         state.loading = false;
         state.error = action.error.message;
+      })
+      .addCase(createAndOptimizePortfolio.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(createAndOptimizePortfolio.fulfilled, (state) => {
+        state.loading = false;
+      })
+      .addCase(createAndOptimizePortfolio.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload || action.error.message;
       });
   },
 });

@@ -1,97 +1,125 @@
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { PlusCircleIcon, BeakerIcon, TrashIcon, ArrowRightIcon } from '@heroicons/react/20/solid';
 import { fetchExperiments, deleteExperiment } from '../store/experimentsSlice';
 import StatusBadge from '../components/Common/StatusBadge';
+import PageHeader from '../components/Common/PageHeader';
 
 export default function ExperimentsList() {
   const dispatch = useDispatch();
   const { list, loading } = useSelector(s => s.experiments);
 
-  useEffect(() => {
-    dispatch(fetchExperiments());
-  }, [dispatch]);
+  useEffect(() => { dispatch(fetchExperiments()); }, [dispatch]);
 
   const handleDelete = async (e, id) => {
     e.preventDefault();
+    e.stopPropagation();
     if (!window.confirm('Delete this experiment and all its runs?')) return;
     dispatch(deleteExperiment(id));
   };
 
   return (
-    <div style={{ padding: '2rem', maxWidth: 1000 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>All Experiments</h1>
-        <Link to="/experiments/new" className="btn btn-primary" style={{ textDecoration: 'none' }}>
-          + New Experiment
-        </Link>
-      </div>
-
-      {loading && (
-        <div style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '3rem' }}>Loading...</div>
-      )}
-
-      {!loading && list.length === 0 && (
-        <div className="card" style={{ textAlign: 'center', padding: '3rem' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>🧬</div>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-            No experiments yet. Start by configuring a problem and algorithm.
-          </p>
-          <Link to="/experiments/new" className="btn btn-primary" style={{ textDecoration: 'none' }}>
-            Create First Experiment
+    <div>
+      <PageHeader
+        title="Experiments"
+        subtitle="All benchmark runs and algorithm comparisons"
+        actions={
+          <Link to="/experiments/new" className="btn btn-primary">
+            <PlusCircleIcon style={{ width: 14, height: 14 }} />
+            New Experiment
           </Link>
-        </div>
-      )}
+        }
+      />
 
-      {!loading && list.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {list.map(exp => (
-            <div key={exp.id} className="card" style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr auto auto',
-              gap: '1rem',
-              alignItems: 'center',
-            }}>
-              <Link to={`/experiments/${exp.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
-                <div style={{ fontWeight: 600, marginBottom: 4 }}>{exp.name}</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 4 }}>
-                  <span style={{ color: 'var(--accent-hover)', fontWeight: 600 }}>{exp.problem_name}</span>
-                  {' · '}{exp.run_count} run{exp.run_count !== 1 ? 's' : ''}
-                  {exp.description && ` · ${exp.description.slice(0, 60)}`}
-                </div>
-                {/* Per-run config summary */}
-                {exp.runs?.length > 0 && (
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: 4 }}>
-                    {exp.runs.map(run => {
-                      const c = run.config || {};
-                      return (
-                        <span key={run.id} style={{
-                          fontSize: '0.7rem', padding: '2px 7px', borderRadius: 10,
-                          background: 'var(--bg-secondary)', border: '1px solid var(--border)',
-                          color: 'var(--text-secondary)',
-                        }}>
-                          <span style={{ color: 'var(--accent-hover)', fontWeight: 600 }}>{run.algorithm_name}</span>
-                          {' '}pop={c.pop_size ?? 100} gen={c.max_gen ?? 200} F={c.F ?? 0.5} CR={c.CR ?? 0.9}
-                          {c.pca_components ? ` PCA=${c.pca_components}` : ' PCA=Auto'}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                  {new Date(exp.created_at).toLocaleString()}
-                </div>
-              </Link>
-              <StatusBadge status={exp.status} />
-              <button
-                className="btn btn-secondary"
-                onClick={e => handleDelete(e, exp.id)}
-                style={{ padding: '4px 10px', fontSize: '0.75rem' }}
-              >
-                Delete
-              </button>
+      {loading ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0' }}>
+          <div className="spinner" />
+        </div>
+      ) : list.length === 0 ? (
+        <div className="card">
+          <div className="empty-state">
+            <BeakerIcon className="empty-state-icon" style={{ width: 32, height: 32 }} />
+            <div className="empty-state-title">No experiments yet</div>
+            <div className="empty-state-desc" style={{ marginBottom: 16 }}>
+              Start by configuring a problem and selecting algorithms to compare.
             </div>
-          ))}
+            <Link to="/experiments/new" className="btn btn-primary">
+              Create First Experiment
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="card">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Problem</th>
+                <th>Algorithms</th>
+                <th>Runs</th>
+                <th>Created</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map(exp => (
+                <tr key={exp.id}>
+                  <td>
+                    <Link
+                      to={`/experiments/${exp.id}`}
+                      style={{ fontWeight: 600, color: 'var(--text)', textDecoration: 'none' }}
+                    >
+                      {exp.name}
+                    </Link>
+                    {exp.description && (
+                      <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
+                        {exp.description.slice(0, 70)}
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    <span style={{ fontWeight: 600, color: 'var(--accent)', fontSize: 12 }}>
+                      {exp.problem_name}
+                    </span>
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                      {(exp.runs || []).map(run => (
+                        <span key={run.id} style={{
+                          fontSize: 10, fontWeight: 700, padding: '2px 7px',
+                          borderRadius: 100, background: 'var(--accent-bg)', color: 'var(--accent)',
+                        }}>
+                          {run.algorithm_name}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+                  <td style={{ color: 'var(--text-3)', fontSize: 12 }}>
+                    {exp.run_count ?? (exp.runs?.length ?? 0)}
+                  </td>
+                  <td style={{ color: 'var(--text-3)', fontSize: 11, whiteSpace: 'nowrap' }}>
+                    {new Date(exp.created_at).toLocaleDateString()}
+                  </td>
+                  <td><StatusBadge status={exp.status} /></td>
+                  <td>
+                    <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                      <Link to={`/experiments/${exp.id}`} className="btn btn-ghost btn-sm">
+                        Open <ArrowRightIcon style={{ width: 11, height: 11 }} />
+                      </Link>
+                      <button
+                        className="btn btn-danger btn-sm"
+                        onClick={e => handleDelete(e, exp.id)}
+                      >
+                        <TrashIcon style={{ width: 11, height: 11 }} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

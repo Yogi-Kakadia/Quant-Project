@@ -34,7 +34,7 @@ class SPEA2(BaseOptimizer):
             self.population = self._variation(mating_pool)
             
             # Record history
-            metrics = {'n_pareto': len(self.get_pareto_front(self.archive))}
+            metrics = self._compute_metrics()
             snap = self.snapshot("SPEA2", metrics)
             self.history.append(snap)
             yield snap
@@ -127,20 +127,22 @@ class SPEA2(BaseOptimizer):
         return pool
 
     def _variation(self, pool: List[Individual]) -> List[Individual]:
-        # Use standard DE variation for simplicity (or SBX/Polynomial Mutation)
-        # Here we'll use a simple blend crossover + polynomial mutation
+        """SBX crossover + polynomial mutation."""
         new_pop = []
-        for i in range(len(pool)):
+        n = len(pool)
+        for i in range(0, n, 2):
             p1 = pool[i]
-            p2 = pool[self.rng.integers(len(pool))]
+            p2 = pool[(i + 1) % n]
             
-            # Simulated Binary Crossover (SBX) or similar
-            # For now, let's use a simple arithmetic crossover
-            x_child = self.rng.random() * p1.x + (1 - self.rng.random()) * p2.x
+            # Simulated Binary Crossover (SBX)
+            c1_x, c2_x = self._sbx_crossover(p1.x, p2.x)
             
-            # Polynomial Mutation (simplified)
-            if self.rng.random() < 0.1:
-                x_child += self.rng.normal(0, 0.1, size=len(x_child))
+            # Polynomial Mutation
+            c1_x = self._polynomial_mutation(c1_x)
+            c2_x = self._polynomial_mutation(c2_x)
+            
+            new_pop.append(self._evaluate(c1_x))
+            if len(new_pop) < self.config.pop_size:
+                new_pop.append(self._evaluate(c2_x))
                 
-            new_pop.append(self._evaluate(x_child))
-        return new_pop
+        return new_pop[:self.config.pop_size]

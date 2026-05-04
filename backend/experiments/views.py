@@ -1,4 +1,4 @@
-from rest_framework import viewsets, status
+from rest_framework import viewsets, status, pagination
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
@@ -16,7 +16,8 @@ import numpy as np
 
 
 class ExperimentViewSet(viewsets.ModelViewSet):
-    queryset = Experiment.objects.all()
+    queryset = Experiment.objects.prefetch_related('runs').all()
+    pagination_class = pagination.PageNumberPagination
 
     def get_serializer_class(self):
         if self.action == 'create':
@@ -88,7 +89,7 @@ class ExperimentViewSet(viewsets.ModelViewSet):
         }
 
         # Collect metric histories per run
-        for metric in ['hypervolume', 'igd', 'gd', 'spread']:
+        for metric in ['hypervolume', 'igd', 'igd_plus', 'gd', 'spread']:
             values = {}
             for run in run_list:
                 gens = run.generations.order_by('generation_number')
@@ -143,12 +144,12 @@ class ExperimentViewSet(viewsets.ModelViewSet):
         """Get per-generation metric data for all runs in an experiment."""
         experiment = self.get_object()
         data = {}
-        for run in experiment.runs.filter(status='completed'):
+        for run in experiment.runs.filter(status__in=['completed', 'running']):
             gens = run.generations.order_by('generation_number')
             data[run.algorithm_name] = {
                 'run_id': str(run.id),
                 'generations': list(gens.values(
-                    'generation_number', 'hypervolume', 'igd', 'gd',
+                    'generation_number', 'hypervolume', 'igd', 'igd_plus', 'gd',
                     'spread', 'n_pareto', 'n_feasible', 'avg_violation',
                 )),
             }
@@ -181,13 +182,16 @@ class AlgorithmRunViewSet(viewsets.ReadOnlyModelViewSet):
         """Return Pareto fronts at every stored generation for animation."""
         run = self.get_object()
         frames = []
-        for gen in run.generations.filter(
-            pareto_front__isnull=False
-        ).order_by('generation_number'):
+        for gen in run.generations.order_by('generation_number'):
             frames.append({
                 'generation': gen.generation_number,
                 'pareto_front': gen.pareto_front,
                 'hypervolume': gen.hypervolume,
+                'igd': gen.igd,
+                'igd_plus': gen.igd_plus,
+                'gd': gen.gd,
+                'spread': gen.spread,
+                'n_pareto': gen.n_pareto,
                 'n_feasible': gen.n_feasible,
             })
         return Response({'run_id': str(run.id), 'frames': frames})

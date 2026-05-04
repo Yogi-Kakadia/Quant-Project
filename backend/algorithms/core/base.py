@@ -5,6 +5,14 @@ Defines the interface that PMODE, HECO-PDE, NSGA-II and others implement.
 from dataclasses import dataclass, field
 from typing import List, Optional, Callable
 import numpy as np
+from .metrics import (
+    compute_hypervolume,
+    compute_igd,
+    compute_igd_plus,
+    compute_gd,
+    compute_spread,
+    normalize_reference_point,
+)
 
 
 @dataclass
@@ -69,6 +77,9 @@ class BaseOptimizer:
         self.archive: List[Individual] = []
         self.generation = 0
         self.history: List[GenerationSnapshot] = []
+        # GA Operator Params
+        self.eta_c = 20.0
+        self.eta_m = 20.0
 
     def initialize(self) -> List[Individual]:
         """Latin Hypercube Sampling initialization."""
@@ -100,6 +111,47 @@ class BaseOptimizer:
         """Clamp to bounds."""
         lb, ub = self.problem.bounds
         return np.clip(x, lb, ub)
+
+    def _sbx_crossover(self, p1: np.ndarray, p2: np.ndarray) -> tuple:
+        """Simulated Binary Crossover (SBX)."""
+        lb, ub = self.problem.bounds
+        d = len(p1)
+        c1, c2 = p1.copy(), p2.copy()
+        for k in range(d):
+            if self.rng.random() <= 0.5:
+                if abs(p2[k] - p1[k]) > 1e-14:
+                    y1, y2 = min(p1[k], p2[k]), max(p1[k], p2[k])
+                    # beta_q
+                    u = self.rng.random()
+                    beta = 1 + 2 * min(y1 - lb[k], ub[k] - y2) / (y2 - y1 + 1e-14)
+                    alpha = 2 - beta ** (-(self.eta_c + 1))
+                    if u <= 1 / alpha:
+                        beta_q = (u * alpha) ** (1 / (self.eta_c + 1))
+                    else:
+                        beta_q = (1 / (2 - u * alpha)) ** (1 / (self.eta_c + 1))
+                    
+                    c1[k] = 0.5 * ((y1 + y2) - beta_q * (y2 - y1))
+                    c2[k] = 0.5 * ((y1 + y2) + beta_q * (y2 - y1))
+                    c1[k] = np.clip(c1[k], lb[k], ub[k])
+                    c2[k] = np.clip(c2[k], lb[k], ub[k])
+        return c1, c2
+
+    def _polynomial_mutation(self, x: np.ndarray) -> np.ndarray:
+        """Polynomial Mutation."""
+        lb, ub = self.problem.bounds
+        d = len(x)
+        x = x.copy()
+        prob = 1.0 / d
+        for k in range(d):
+            if self.rng.random() < prob:
+                u = self.rng.random()
+                delta = ub[k] - lb[k]
+                if u < 0.5:
+                    delta_q = (2 * u) ** (1 / (self.eta_m + 1)) - 1
+                else:
+                    delta_q = 1 - (2 * (1 - u)) ** (1 / (self.eta_m + 1))
+                x[k] = np.clip(x[k] + delta_q * delta, lb[k], ub[k])
+        return x
 
     def fast_nondominated_sort(self, pop: List[Individual]) -> List[List[Individual]]:
         """
@@ -174,7 +226,28 @@ class BaseOptimizer:
     def get_pareto_front(self, pop: List[Individual]) -> List[Individual]:
         """Return feasible non-dominated solutions."""
         fronts = self.fast_nondominated_sort(pop)
-        return [ind for ind in fronts[0] if ind.feasible] if fronts else []
+        if not fronts:
+            return []
+        pareto = [ind for ind in fronts[0] if ind.feasible]
+        return self._dedupe_objective_front(pareto)
+
+    def _dedupe_objective_front(self, front: List[Individual]) -> List[Individual]:
+        """Collapse objective-identical points so metrics/charts are not inflated."""
+        unique = []
+        seen = set()
+        for ind in front:
+            key = tuple(np.round(ind.f.astype(float), decimals=12))
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(ind)
+        return unique
+
+    def serialize_front(self, front: List[Individual]) -> List[dict]:
+        """Serialize objective-unique Pareto points in display order."""
+        clean = self._dedupe_objective_front([ind for ind in front if ind.feasible])
+        clean = sorted(clean, key=lambda ind: tuple(ind.f.tolist()))
+        return [{'x': ind.x.tolist(), 'f': ind.f.tolist()} for ind in clean]
 
     def snapshot(self, alg_name: str, metrics: dict,
                  pca_info: Optional[dict] = None) -> GenerationSnapshot:
@@ -190,11 +263,73 @@ class BaseOptimizer:
                 'rank': ind.rank,
                 'total_violation': ind.total_violation,
             } for ind in self.population],
-            pareto_front=[{
-                'x': ind.x.tolist(),
-                'f': ind.f.tolist(),
-            } for ind in pareto],
+            pareto_front=self.serialize_front(pareto),
             metrics=metrics,
             pca_info=pca_info,
             algorithm=alg_name,
         )
+
+    def _compute_metrics(self) -> dict:
+        """Standard metric calculation for MOO."""
+        # Use archive if it contains feasible solutions (for SPEA2/HECO-PDE)
+        pop_to_use = self.archive if (hasattr(self, 'archive') and self.archive) else self.population
+        pareto = self.get_pareto_front(pop_to_use)
+        n_feasible = sum(1 for ind in self.population if ind.feasible)
+
+        if not pareto:
+            metrics = {
+                'hypervolume': 0.0, 'igd': None, 'igd_plus': None,
+                'gd': None, 'spread': None,
+                'n_pareto': 0, 'n_feasible': n_feasible,
+                'avg_violation': float(np.mean([i.total_violation for i in self.population]))
+            }
+            if hasattr(self, 'epsilon'):
+                metrics['epsilon'] = float(self.epsilon)
+            return metrics
+
+        pf_arr = np.array([ind.f for ind in pareto])
+        
+        ref_point = getattr(self.problem, 'reference_point', None)
+        hv_ref = normalize_reference_point(
+            pf_arr,
+            np.array(ref_point, dtype=float) if ref_point is not None else None,
+        )
+        hv = compute_hypervolume(
+            pf_arr,
+            hv_ref,
+        )
+
+        true_pf = self._metric_reference_front()
+            
+        igd = compute_igd(pf_arr, true_pf) if true_pf is not None else None
+        igd_plus = compute_igd_plus(pf_arr, true_pf) if true_pf is not None else None
+        gd = compute_gd(pf_arr, true_pf) if true_pf is not None else None
+        spread = compute_spread(pf_arr) if len(pf_arr) > 2 else None
+        
+        metrics = {
+            'hypervolume': float(hv),
+            'n_pareto': len(pareto),
+            'n_feasible': n_feasible,
+            'avg_violation': float(np.mean([i.total_violation for i in self.population])),
+            'igd': float(igd) if igd is not None else None,
+            'igd_plus': float(igd_plus) if igd_plus is not None else None,
+            'gd': float(gd) if gd is not None else None,
+            'spread': float(spread) if spread is not None else None,
+            'reference_point': hv_ref.tolist(),
+        }
+        if hasattr(self, 'epsilon'):
+            metrics['epsilon'] = float(self.epsilon)
+        return metrics
+
+    def _metric_reference_front(self):
+        """Return analytical PF, or an explicit empirical metric reference if provided."""
+        true_pf = getattr(self.problem, 'true_pareto_front', None)
+        if callable(true_pf):
+            true_pf = true_pf()
+        if true_pf is not None:
+            return true_pf
+
+        ref_pf = getattr(self.problem, 'reference_pareto_front', None)
+        if callable(ref_pf):
+            return ref_pf()
+        return None

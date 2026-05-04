@@ -73,13 +73,19 @@ const experimentsSlice = createSlice({
       .addCase(fetchExperiments.pending, (state) => { state.loading = true; })
       .addCase(fetchExperiments.fulfilled, (state, action) => {
         state.loading = false;
-        state.list = action.payload;
+        state.list = Array.isArray(action.payload) ? action.payload : action.payload?.results ?? [];
       })
       .addCase(fetchExperiments.rejected, (state, action) => {
         state.loading = false;
         state.error = action.error.message;
       })
+      .addCase(fetchExperiment.pending, (state) => { state.loading = true; })
+      .addCase(fetchExperiment.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.error.message;
+      })
       .addCase(fetchExperiment.fulfilled, (state, action) => {
+        state.loading = false;
         state.current = action.payload;
         const idx = state.list.findIndex(e => e.id === action.payload.id);
         if (idx >= 0) state.list[idx] = action.payload;
@@ -91,10 +97,18 @@ const experimentsSlice = createSlice({
       })
       .addCase(addRunToExperiment.fulfilled, (state, action) => {
         const { experimentId, run } = action.payload;
-        const exp = state.list.find(e => e.id === experimentId) || state.current;
-        if (exp) {
-          if (!exp.runs) exp.runs = [];
-          exp.runs.push(run);
+        
+        // Update in list
+        const expInList = state.list.find(e => e.id === experimentId);
+        if (expInList) {
+          if (!expInList.runs) expInList.runs = [];
+          expInList.runs.push(run);
+        }
+        
+        // Update current if it matches
+        if (state.current?.id === experimentId) {
+          if (!state.current.runs) state.current.runs = [];
+          state.current.runs.push(run);
         }
       })
       .addCase(deleteExperiment.fulfilled, (state, action) => {

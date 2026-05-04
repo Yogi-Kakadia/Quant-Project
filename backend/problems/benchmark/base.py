@@ -35,6 +35,13 @@ class Problem(ABC):
         """Analytical Pareto front (if known). Returns (n_points, n_objectives)."""
         return None
 
+    def reference_pareto_front(self, n_points: int = 1000) -> Optional[np.ndarray]:
+        """
+        Metric reference front used when an analytical true front is unavailable.
+        Domain problems can override this with a cached empirical approximation.
+        """
+        return self.true_pareto_front(n_points)
+
     def to_dict(self) -> dict:
         return {
             'name': self.name,

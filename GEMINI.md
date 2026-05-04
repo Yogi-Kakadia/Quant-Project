@@ -1,19 +1,19 @@
-# GEMINI.md — Complete Project Blueprint
-## Multiobjective Differential Evolution Enhanced with PCA for Constrained Optimization
-### Applied to Quantitative Finance & Real-World Stock Market
+# GEMINI.md — Complete Project Blueprint & Action Plan
+## PCA-DE Lab: Multiobjective Differential Evolution Enhanced with PCA
+### Full-Stack Research Platform — Django + React + PostgreSQL + Redis + WebSockets
 
 ---
 
 ## Table of Contents
 
-1. [Project Vision & Goals](#1-project-vision--goals)
-2. [Core Research Paper Analysis](#2-core-research-paper-analysis)
-3. [Research Paper Library — 49 Papers to Implement](#3-research-paper-library--49-papers-to-implement)
-4. [Quantitative Finance Integration](#4-quantitative-finance-integration)
-5. [Complete Feature Roadmap](#5-complete-feature-roadmap)
-6. [Backend Architecture Plan](#6-backend-architecture-plan)
-7. [Database Schema — Full Design](#7-database-schema--full-design)
-8. [Frontend Feature Plan](#8-frontend-feature-plan)
+1. [Project Vision & Architecture Overview](#1-project-vision--architecture-overview)
+2. [Core Research Paper Analysis — Manoj Thakur](#2-core-research-paper-analysis--manoj-thakur)
+3. [Research Paper Library — 49 Papers](#3-research-paper-library--49-papers)
+4. [Current System State — Full Audit](#4-current-system-state--full-audit)
+5. [Backend Issues & Improvement Plan](#5-backend-issues--improvement-plan)
+6. [Frontend Issues & UI/UX Improvement Plan](#6-frontend-issues--uiux-improvement-plan)
+7. [Backend + Frontend Integration Plan](#7-backend--frontend-integration-plan)
+8. [Database Schema — Full Design](#8-database-schema--full-design)
 9. [Algorithm Implementation Roadmap](#9-algorithm-implementation-roadmap)
 10. [Stock Market & Portfolio Optimization Module](#10-stock-market--portfolio-optimization-module)
 11. [Phase-by-Phase Build Plan](#11-phase-by-phase-build-plan)
@@ -21,1298 +21,2011 @@
 
 ---
 
-## 1. Project Vision & Goals
+## 1. Project Vision & Architecture Overview
 
-### What This Project Is
+### What This Is
 
-A **world-class research and simulation platform** that implements the PMODE/HECO-PDE paper (PCA-enhanced multiobjective differential evolution) and extends it deeply into **quantitative finance** — specifically portfolio optimization, risk management, factor investing, and algorithmic trading strategy selection.
+A **world-class research and simulation platform** implementing the PMODE/HECO-PDE paper (PCA-enhanced multiobjective differential evolution) with full extension into quantitative finance — portfolio optimization, risk management, factor investing, and algorithmic trading strategy selection.
 
-The platform is both:
-- A **scientific benchmarking lab** — run algorithms against 40+ benchmark problems with full statistical analysis
+The platform is simultaneously:
+- A **scientific benchmarking lab** — run algorithms on 40+ benchmark problems with full statistical analysis
 - A **financial optimization engine** — optimize real portfolios using multiobjective DE with PCA on real market data
+- A **hyperspectral analysis tool** — band selection for remote sensing using MOO
 
-### Core Goals
+### Technology Stack
 
-1. **Implement the paper faithfully** — PMODE, HECO-PDE, MODE with all variants and configurations
-2. **Extend beyond the paper** — implement 15+ additional algorithms from related papers for comparison
-3. **Connect to stock markets** — portfolio optimization, factor models, trading strategies as real-world optimization problems
-4. **Build the best UI** — interactive simulations, 3D Pareto fronts, real-time streaming, full parameter control
-5. **Full statistical rigor** — Wilcoxon tests, Friedman rankings, performance profiles, all standard metrics
-6. **Production-grade backend** — Django + PostgreSQL + Redis + Celery + WebSocket streaming
+```
+Backend:
+  Django 4.2 + Django REST Framework    → REST API
+  Django Channels 4.1 + Daphne 4.1      → WebSocket streaming
+  Celery 5.4 + Redis 5.1                → Async algorithm execution
+  PostgreSQL (psycopg2)                 → Primary database
+  NumPy / SciPy / scikit-learn          → Algorithm computation
+  yfinance                              → Live market data
+
+Frontend:
+  React 19.2 + React Router 6.30        → SPA framework
+  Redux Toolkit 2.11 + React-Redux 9.2  → State management
+  Tailwind CSS 4.2                      → Styling
+  Plotly.js 3.5 + Recharts 3.8          → Charts and visualizations
+  Axios 1.15                            → HTTP client
+  Framer Motion                         → Animations
+  react-hot-toast                       → Notifications
+```
+
+### System Data Flow
+
+```
+User (Browser)
+  ↓ HTTP POST /experiments/{id}/add_run/
+Django REST API (views.py)
+  ↓ Creates AlgorithmRun record → dispatches Celery task
+Redis (Celery broker)
+  ↓ Delivers task to worker
+Celery Worker (algorithms/tasks.py)
+  ↓ Instantiates Problem + Algorithm → runs generation loop
+Algorithm Core (pca_de.py, nsga2.py, etc.)
+  ↓ Yields GenerationSnapshot every generation
+Celery Task (continued)
+  ↓ Stores Generation in PostgreSQL (every N gens)
+  ↓ Sends channel_layer.group_send() to Redis group
+Django Channels (consumers/simulation.py)
+  ↓ Broadcasts JSON to frontend WebSocket group
+Frontend WebSocket Hook (useWebSocket.js)
+  ↓ Dispatches Redux actions: updateGeneration / completeRun
+Redux simulationSlice
+  ↓ State updated → React re-renders
+ExperimentDetail.js → RunCard → LiveParetoChart / ConvergenceChart
+  ↓ Live visualization in browser
+```
+
+### Port Configuration
+
+```
+Backend API:      http://localhost:8002/api/
+WebSocket:        ws://localhost:8002/ws/simulation/{run_id}/
+Frontend Dev:     http://localhost:3000/
+Redis:            redis://localhost:6379/0
+PostgreSQL:       localhost:5432/pca_de_db
+```
 
 ---
 
-## 2. Core Research Paper Analysis
+## 2. Core Research Paper Analysis — Manoj Thakur
 
-### Paper: "A Multiobjective Evolutionary Algorithm Based on Decomposition Enhanced by PCA for Constrained Optimization"
-*Also referred to as PMODE / HECO-PDE*
+### Primary Paper: PMODE / HECO-PDE
 
-### Key Algorithms in the Paper
-
-#### PMODE — PCA Multi-Objective Differential Evolution
-- **Core idea**: Use PCA on the current population to identify the main directions of variation, then guide DE mutation along those principal components
-- **PCA operator**: Every `k` generations, fit PCA on population. Mutation vector is projected onto PC subspace: `v' = μ + PC · (v - μ)`
-- **Blend factor**: `v_final = α·v_standard + (1-α)·v_pca` (default α=0.5)
-- **Selection**: NSGA-II style — non-dominated sorting + crowding distance
-- **Constraint handling**: Constraint Dominance Principle (CDP)
-- **Key insight**: PCA captures the landscape geometry, making mutation more efficient
-
-#### HECO-PDE — Hybrid Evolutionary Constrained PDE
-- **Core idea**: Decompose the problem into N scalar subproblems using weight vectors (MOEA/D style)
-- **Scalarization**: Tchebycheff: `min max_i { λ_i · |f_i(x) - z*_i| }`
-- **PCA mutation**: Applied within neighborhood (N nearest weight vectors)
-- **Epsilon-constraint method**: Constraint threshold ε starts at ε₀ (loose) and tightens to 0
-- **External archive**: Maintains feasible non-dominated solutions throughout
-- **Epsilon update rule**: `ε(t) = ε₀ · (1 - t/T)^τ` where τ controls tightening speed
-
-#### MOEA/D — Multi-Objective Evolutionary Algorithm Based on Decomposition
-- Foundation algorithm that HECO-PDE extends
-- Weight vector generation, neighborhood structure, Tchebycheff aggregation
-- T nearest neighbors for genetic operations
-
-### What the Paper Proves
-1. PCA guidance significantly improves convergence speed (fewer function evaluations to reach same quality)
-2. PCA helps escape local optima in constrained problems
-3. HECO-PDE outperforms PMODE on highly constrained problems
-4. Both outperform NSGA-II, MOEA/D, and MODE on most benchmark suites
-5. PCA components track the actual Pareto front geometry
+**Title:** "A Multiobjective Evolutionary Algorithm Based on Decomposition Enhanced by PCA for Constrained Optimization"
+**Author:** Manoj Thakur et al.
+**Focus:** PCA-guided differential evolution for constrained multiobjective optimization
 
 ---
 
-## 3. Research Paper Library — 49 Papers to Implement
+### 2.1 Problem Statement
+
+Classical multiobjective optimization seeks to find a set of solutions x that simultaneously minimize (or maximize) multiple conflicting objectives subject to constraints:
+
+```
+Minimize:    F(x) = [f₁(x), f₂(x), ..., fₘ(x)]
+Subject to:  gⱼ(x) ≤ 0,  j = 1, ..., p
+             hₖ(x) = 0,  k = 1, ..., q
+             xᵢᴸ ≤ xᵢ ≤ xᵢᵁ
+```
+
+The **Pareto front** is the set of all non-dominated solutions — no objective can be improved without worsening another.
+
+**Key challenges the paper addresses:**
+1. **Premature convergence** — DE mutation can lose diversity early, getting stuck in local optima
+2. **Constraint handling** — Most MOEAs struggle with highly constrained spaces (feasible region << search space)
+3. **High-dimensional variable spaces** — Standard DE mutation ignores covariance structure, wastes evaluations
+4. **Balancing convergence vs. diversity** — Fundamental tension in all MOEAs
+
+---
+
+### 2.2 Core Innovation: PCA-Guided Mutation
+
+The paper's central contribution is the **PCA Projection Operator**:
+
+```
+Standard DE mutation:
+  v = x_r1 + F * (x_r2 - x_r3)
+
+PCA projection (every k generations):
+  1. Compute population mean: μ = mean(X)
+  2. Fit PCA on current population X (top-k components)
+  3. PC matrix: U = [u₁, u₂, ..., uₖ]  (eigenvectors of covariance)
+  4. Project mutation vector:
+     v_pca = μ + U · Uᵀ · (v - μ)
+  5. Blend standard and PCA:
+     v_final = α · v_standard + (1-α) · v_pca   (default α = 0.5)
+```
+
+**Why it works:**
+- PCA identifies the principal directions of variation in the current population
+- Projecting mutation onto these directions keeps offspring in the "shape" of the current Pareto set
+- As the population converges, PC directions align with the Pareto front geometry
+- This reduces wasted function evaluations in directions perpendicular to the Pareto front
+
+---
+
+### 2.3 PMODE — Dominance-Based Variant
+
+```
+Algorithm: PMODE
+Input: Problem, N (pop size), max_gen, F (scale factor), CR (crossover rate), 
+       pca_interval k, n_components
+
+Initialize:
+  Population P = {x₁, ..., xₙ}  (uniform random in bounds)
+  Evaluate all objectives and constraints
+
+For gen = 1 to max_gen:
+  If gen % k == 0:
+    Refit PCA on P
+
+  For each i = 1 to N:
+    # Mutation
+    Select r1, r2, r3 ∈ {1..N} \ {i}  (distinct)
+    v = x_r1 + F * (x_r2 - x_r3)
+    v_pca = PCA_project(v, population=P)
+    v_final = 0.5*v + 0.5*v_pca
+    Clip v_final to bounds
+
+    # Crossover (binomial)
+    For j = 1 to D:
+      u[j] = v_final[j]  if rand() < CR or j == j_rand
+            x_i[j]       otherwise
+
+    # Evaluate trial
+    Evaluate u: objectives f(u), constraints g(u)
+
+  # Selection: NSGA-II non-dominated sort + crowding distance
+  Combined = P ∪ offspring
+  Fronts = fast_non_dominated_sort(Combined)
+  P_new = []
+  For front in Fronts:
+    If |P_new| + |front| ≤ N:
+      P_new += front
+    Else:
+      Sort front by crowding_distance (desc)
+      P_new += front[:N - |P_new|]
+      Break
+  P = P_new
+
+Output: P (final population), Pareto front
+```
+
+**Constraint handling (CDP — Constraint Dominance Principle):**
+- Feasible solution always dominates infeasible
+- Among infeasible: lower total constraint violation wins
+- Among feasible: standard Pareto dominance
+
+---
+
+### 2.4 HECO-PDE — Decomposition-Based Variant
+
+```
+Algorithm: HECO-PDE
+Input: Problem, N (subproblems), max_gen, F, CR, k, T (neighborhood size),
+       archive_size A, ε₀ (initial epsilon), τ (tightening speed)
+
+Initialize:
+  Weight vectors: W = {w₁, ..., wₙ}  (uniform on simplex)
+  Neighborhood: B(i) = T nearest weight vectors to wᵢ
+  Population P = {x₁, ..., xₙ}
+  Ideal point: z* = [min f₁, ..., min fₘ] across P
+  External archive: EP = {}
+  ε(0) = ε₀
+
+For gen = 1 to max_gen:
+  # Update epsilon (constraint relaxation schedule)
+  ε(t) = ε₀ · (1 - t/T_max)^τ
+
+  If gen % k == 0:
+    Refit PCA on P
+
+  For each i = 1 to N:
+    # Select parents from neighborhood B(i)
+    Select r1, r2, r3 from B(i)
+
+    # PCA-guided DE mutation (same as PMODE)
+    v = x_r1 + F * (x_r2 - x_r3)
+    u = PCA_project_and_crossover(v, x_i, CR)
+
+    # Evaluate
+    f_u = objectives(u), g_u = constraints(u)
+    violation_u = sum(max(0, g) for g in g_u)
+
+    # Update ideal point
+    z* = min(z*, f_u)  (element-wise)
+
+    # Update neighbors
+    For j in B(i) (random subset of T):
+      If u improves Tchebycheff value of wⱼ (with epsilon constraint):
+        P[j] = u
+
+    # Update external archive
+    Remove dominated solutions from EP
+    If u is non-dominated w.r.t. EP AND feasible:
+      Add u to EP
+    If |EP| > A: Truncate using crowding distance
+
+Output: EP (external archive of non-dominated feasible solutions)
+```
+
+**Tchebycheff aggregation:**
+```
+g_tch(x | w, z*) = max_{i=1..m} { wᵢ · |fᵢ(x) - z*ᵢ| }
+```
+
+**Epsilon update (constraint relaxation):**
+```
+ε(t) = ε₀ · (1 - t/T_max)^τ
+- t=0: ε = ε₀ (loose constraints, good for exploration)
+- t→T_max: ε → 0 (strict feasibility for final solutions)
+```
+
+---
+
+### 2.5 Benchmark Problems Used in Paper
+
+The paper validates PMODE and HECO-PDE on:
+
+**Unconstrained (ZDT suite):**
+- ZDT1: Convex Pareto front, linear first objective
+- ZDT2: Non-convex Pareto front
+- ZDT3: Disconnected Pareto front (5 segments)
+- ZDT4: Multi-modal landscape (many local Pareto sets)
+- ZDT6: Non-uniform distribution, concave front
+
+**Constrained (CEC 2017 CMOP suite):**
+- CMOP1–CMOP9: Various constraint complexities (small feasible region, tight equality constraints)
+- DC-DTLZ variants: Scalable constrained problems
+
+**Engineering problems:**
+- Welded Beam Design: 4 variables, 2 objectives, 7 constraints
+- Pressure Vessel Design: 4 variables, 2 objectives, 4 constraints
+- Speed Reducer Design: 7 variables, 2 objectives, 11 constraints
+- Car Side-Impact Problem: 7 variables, 3 objectives, 11 constraints
+
+---
+
+### 2.6 Performance Metrics Used
+
+| Metric | Formula | What It Measures |
+|--------|---------|-----------------|
+| **Hypervolume (HV)** | Volume of objective space dominated by front + reference point | Overall quality (convergence + diversity) |
+| **IGD** | Average distance from true Pareto set to approximation | How well true front is approximated |
+| **GD** | Average distance from approximation to true Pareto set | Convergence quality |
+| **Spread (Δ)** | Distribution uniformity along front | Diversity |
+| **Spacing** | Variance of nearest-neighbor distances | Evenness |
+| **C-Metric** | C(A,B) = fraction of B dominated by A | Relative algorithm comparison |
+
+**Statistical testing:**
+- Wilcoxon rank-sum test (p < 0.05) to determine significant differences
+- 30 independent runs per algorithm per problem
+- Mean ± std deviation reported
+
+---
+
+### 2.7 Key Results & Conclusions
+
+1. **HECO-PDE > PMODE** on constrained problems (epsilon relaxation critical)
+2. **PCA guidance accelerates convergence** by 15–30% in function evaluations
+3. **External archive** in HECO-PDE maintains diversity better than NSGA-II selection
+4. **MOEA/D-based decomposition** scales better to many-objective problems (3+ objectives)
+5. **PCA components track Pareto geometry** — explained variance increases as algorithm converges
+6. **Blind comparisons** (no PCA): PMODE significantly outperforms MODE (standard DE)
+7. **Constraint hardness** scales with HECO-PDE advantage — tighter constraints → bigger HECO-PDE win
+
+---
+
+### 2.8 Extensions to Implement Beyond the Paper
+
+1. **Adaptive PCA interval** — Auto-detect when population stagnates, trigger PCA refit
+2. **Kernel PCA** — Non-linear dimensionality reduction for complex landscapes
+3. **Many-objective extension** — Test on DTLZ1-7 with 5, 8, 10, 15 objectives
+4. **Hybrid epsilon-CDP** — Switch from epsilon to CDP when ε reaches 0
+5. **Surrogate-assisted PCA-DE** — Use Gaussian Process to predict expensive objectives
+6. **Multi-population PCA-DE** — Run multiple sub-populations with different PCA intervals
+7. **Portfolio problem** — Apply HECO-PDE to mean-variance-CVaR portfolio optimization
+
+---
+
+## 3. Research Paper Library — 49 Papers
 
 ### Category A: Multiobjective Optimization Foundations (8 papers)
 
 **A1. NSGA-II** — Deb et al., 2002
 - "A Fast and Elitist Multiobjective Genetic Algorithm: NSGA-II"
-- Non-dominated sorting, crowding distance, tournament selection
-- *Status*: Already implemented — enhance with adaptive parameters
+- Non-dominated sorting O(mN²), crowding distance, tournament selection
+- Status: Implemented in `algorithms/core/base.py` (sorting) and `algorithms/core/nsga2.py`
+- Enhance: Adaptive parameters, tournament size tuning
 
 **A2. MOEA/D** — Zhang & Li, 2007
 - "MOEA/D: A Multiobjective Evolutionary Algorithm Based on Decomposition"
-- Tchebycheff, PBI, weighted sum scalarization variants
-- Implement all three aggregation functions and compare
+- Tchebycheff, PBI, weighted sum scalarization
+- Status: Logic embedded in HECO-PDE; standalone needed
+- Implement: All three aggregation functions, different weight distributions
 
 **A3. SPEA2** — Zitzler et al., 2001
 - "SPEA2: Improving the Strength Pareto Evolutionary Algorithm"
-- Strength-based fitness, fine-grained fitness, archive truncation
-- *To implement*: Add as baseline comparison algorithm
+- Strength-based fitness, k-NN density, archive truncation via minimum spanning tree
+- Status: Skeleton in `algorithms/core/spea2.py` — variation operators missing
+- To complete: `_variation()`, `_mating_selection()` methods
 
 **A4. IBEA** — Zitzler & Künzli, 2004
 - "Indicator-Based Selection in Multiobjective Search"
-- Hypervolume indicator and epsilon indicator as selection criteria
-- *To implement*: Hypervolume-based selection is theoretically superior
+- Binary ε-indicator, hypervolume indicator
+- Status: Not implemented; baseline comparison needed
 
 **A5. SMS-EMOA** — Beume et al., 2007
 - "SMS-EMOA: Multiobjective Selection Based on Dominated Hypervolume"
-- Steady-state algorithm with exact hypervolume contribution removal
-- *To implement*: Ideal for 2-3 objective portfolio problems
+- Steady-state: at each step, remove individual with least HV contribution
+- Status: Not implemented; important for HV-based benchmarking
 
-**A6. GDE3** — Kukkonen & Lampinen, 2005
-- "GDE3: The Third Evolution Step of Generalized Differential Evolution"
-- Generalized DE for multiobjective + constrained problems
-- *To implement*: Extends MODE to handle constraints and multiple objectives
+**A6. MOEA/D-DE** — Li & Zhang, 2009
+- Extends MOEA/D with DE operators instead of genetic operators
+- Status: Effectively our HECO-PDE without PCA; implement standalone MODE
 
-**A7. MOPSO** — Coello et al., 2004
-- "Handling Multiple Objectives with Particle Swarm Optimization"
-- Archive-based PSO for multiobjective problems
-- *To implement*: Provides different search dynamics than DE for comparison
+**A7. RVEA** — Cheng et al., 2016
+- Reference Vector Guided Evolutionary Algorithm
+- Status: Not implemented; good for many-objective
 
-**A8. Hypervolume Indicator** — Zitzler et al., 2007
-- "The Hypervolume Indicator Revisited"
-- WFG algorithm for exact hypervolume computation in any dimension
-- *To implement*: Replace Monte Carlo with exact WFG for 3D+ problems
+**A8. AGE-MOEA** — Panichella, 2019
+- Adaptive Geometry Estimation MOEA
+- Status: Not implemented
 
----
+### Category B: Differential Evolution Variants (12 papers)
 
-### Category B: Differential Evolution Variants (10 papers)
-
-**B1. Original DE** — Storn & Price, 1997
-- "Differential Evolution — A Simple and Efficient Heuristic"
-- DE/rand/1/bin, DE/best/1/bin, DE/rand/2/bin variants
-- *To implement*: Full variant library (7 classic DE strategies)
+**B1. JADE** — Zhang & Sanderson, 2009
+- "JADE: Adaptive Differential Evolution with Optional External Archive"
+- Adaptive F and CR from Cauchy/Normal distributions, external archive
+- Status: `algorithms/core/jade.py` exists but incomplete — MUST finish
+- Critical: JADE is a key DE baseline
 
 **B2. SaDE** — Qin et al., 2009
-- "Differential Evolution Algorithm with Strategy Adaptation"
-- Adaptive selection of DE strategies based on success history
-- *To implement*: Use SaDE inside PMODE for adaptive mutation
+- Self-Adaptive DE: learns best strategy (DE/rand/1, DE/best/2, etc.)
 
-**B3. JADE** — Zhang & Sanderson, 2009
-- "JADE: Adaptive Differential Evolution with Optional External Archive"
-- Cauchy distribution for F, normal distribution for CR, external archive
-- *To implement*: JADE's adaptive parameters significantly improve performance
+**B3. CoDE** — Wang et al., 2011
+- Composite DE: use three trial vector strategies simultaneously
 
-**B4. CoBiDE** — Wang et al., 2016
-- "Covariance Matrix Adaptation for Crossover in Differential Evolution"
-- Covariance-based mutation using population covariance matrix
-- *Note*: This is closely related to our PCA approach — implement and compare
+**B4. SHADE** — Tanabe & Fukunaga, 2013
+- "Success-History Based Adaptive DE"
+- H historical memory slots for F and CR
 
-**B5. SHADE** — Tanabe & Fukunaga, 2013
-- "Success-History Based Parameter Adaptation for Differential Evolution"
-- Historical memory of successful F and CR values
-- *To implement*: SHADE often outperforms JADE — add as benchmark
+**B5. L-SHADE** — Tanabe & Fukunaga, 2014
+- Linear population size reduction + SHADE
+- State-of-the-art on CEC benchmarks
 
-**B6. L-SHADE** — Tanabe & Fukunaga, 2014
-- "Improving the Search Performance of SHADE Using Linear Population Size Reduction"
-- Adds population size reduction to SHADE
-- *To implement*: L-SHADE won CEC2014 — important benchmark
+**B6. iL-SHADE** — Molina et al., 2018
+- Improved L-SHADE with restart strategy
 
-**B7. iDE** — Epitropakis et al., 2011
-- "Enhancing Differential Evolution Utilizing Proximity-Based Mutation Operators"
-- Spatial proximity for selecting mutation base vectors
-- *To implement*: Topology-aware mutation relevant to portfolio problems
+**B7. MODE** — Standard multiobjective DE (no PCA, baseline)
+- Status: Exists as `MODE` class in `pca_de.py`; need standalone implementation
 
-**B8. EPSDE** — Mallipeddi et al., 2011
-- "Differential Evolution Algorithm with Ensemble of Parameters and Mutation Strategies"
-- Pool of F, CR values and mutation strategies, select based on reward
-- *To implement*: Ensemble approach for robustness
+**B8. GDE3** — Kukkonen & Lampinen, 2005
+- Generalized DE: extends DE to multiobjective with constraint handling
 
-**B9. DE with Neighborhood** — Das et al., 2011
-- "Differential Evolution Using a Neighborhood-Based Mutation Operator"
-- Ring topology for mutation partner selection
-- *To implement*: Neighborhood structure relevant to MOEA/D integration
+**B9. DEMO** — Robic & Filipic, 2005
+- Differential Evolution for Multiobjective Optimization
 
-**B10. jDE** — Brest et al., 2006
-- "Self-Adapting Control Parameters in Differential Evolution"
-- Individual-level F and CR adaptation
-- *To implement*: Simple but effective self-adaptation
+**B10–B12:** Additional adaptive DE variants for comprehensive comparison
 
----
+### Category C: Constraint Handling (6 papers)
 
-### Category C: Constrained Optimization Methods (8 papers)
+**C1. CDP** — Constraint Dominance Principle (Deb, 2000)
+- Status: Implemented in `Individual` class — feasible always beats infeasible
 
-**C1. Constraint Dominance Principle (CDP)** — Deb, 2000
-- "An Efficient Constraint Handling Method for Genetic Algorithms"
-- Feasible > infeasible, infeasible ranked by violation
-- *Status*: Already implemented in PMODE — extend to handle soft constraints
+**C2. Epsilon-Constraint** — Takahama & Sakai, 2006
+- Status: Implemented in HECO-PDE with exponential decay schedule
 
-**C2. Epsilon-Constraint Method** — Takahama & Sakai, 2006
-- "Constrained Optimization by the ε Constrained Differential Evolution"
-- Dynamic ε threshold relaxes constraints progressively
-- *Status*: Implemented in HECO-PDE — add more ε update schedules
+**C3. SR-CDP** — Static/Dynamic Penalty with CDP
+- Combine penalty with dominance
 
-**C3. Stochastic Ranking** — Runarsson & Yao, 2000
-- "Stochastic Ranking for Constrained Evolutionary Optimization"
-- Probabilistic comparison: P(compare by objective) = Pf
-- *To implement*: Often competitive with CDP on engineering problems
+**C4. MOEA/D-CAUCHY** — Jan & Zhang, 2013
+- Constraint handling via Cauchy penalty in MOEA/D
 
-**C4. Superiority of Feasible Solutions** — Deb, 2000
-- Applied penalty functions for constraints
-- *To implement*: As simple baseline for constraint handling comparison
+**C5. ToP** — Top-k feasibility ranking
 
-**C5. Bi-Objective Constraint Handling** — Fan et al., 2019
-- Treat constraint violation as a separate objective
-- *To implement*: Natural fit for multiobjective framework
+**C6. CMODE** — Constrained MODE with ensemble strategies
 
-**C6. Adaptive Penalty** — Coello, 2002
-- "Theoretical and Numerical Constraint-Handling Techniques"
-- Dynamic penalty coefficients that adapt during evolution
-- *To implement*: For portfolio problems with dynamic constraint bounds
+### Category D: Benchmark Suites (6 papers)
 
-**C7. Ensemble Constraint Handling** — Wang et al., 2018
-- Multiple constraint handling techniques, select best per problem
-- *To implement*: For robustness on diverse financial constraint types
+**D1. ZDT** — Zitzler et al., 2000 — Status: Implemented
 
-**C8. Tournament Selection with Constraints** — Mezura-Montes & Coello, 2011
-- Comprehensive survey of constraint handling — implement top 5 methods
-- Reference paper for evaluating which method works best on portfolio problems
+**D2. DTLZ** — Deb et al., 2002 — Status: Implemented
+
+**D3. CEC 2017 CMOP** — Constrained MO benchmarks — Status: Implemented
+
+**D4. WFG** — Walking Fish Group, Huband et al., 2006 — Status: Not implemented
+
+**D5. MW** — Multi-objective problems with various constraint structures — Not implemented
+
+**D6. DC-DTLZ** — Disconnect-constrained DTLZ — Not implemented
+
+### Category E: Performance Metrics (5 papers)
+
+**E1. Hypervolume** — Zitzler, 1998 — Status: 2D/3D exact, 4D+ Monte Carlo
+
+**E2. IGD** — van Veldhuizen, 1999 — Status: Implemented
+
+**E3. IGD+** — Ishibuchi et al., 2015 — Status: Not implemented (IGD+ is superior)
+
+**E4. Performance Profiles** — Dolan & Moré, 2002 — Not implemented
+
+**E5. Attainment Functions** — Not implemented
+
+### Category F: Applications (12 papers)
+
+**F1–F4.** Portfolio optimization, risk management
+**F5–F8.** Hyperspectral band selection, remote sensing
+**F9–F12.** Engineering design problems
 
 ---
 
-### Category D: PCA and Dimensionality Reduction in Optimization (6 papers)
+## 4. Current System State — Full Audit
 
-**D1. PCA-DE (Our Core Paper)**
-- PCA-guided mutation as described above
-- *Status*: Implemented — extend with incremental PCA, kernel PCA
+### 4.1 What Is Working
 
-**D2. CMA-ES** — Hansen & Ostermeier, 2001
-- "Completely Derandomized Self-Adaptation in Evolution Strategies"
-- Full covariance matrix adaptation (PCA is a special case)
-- *To implement*: CMA-ES as gold standard for comparison — shows benefit/cost of full covariance
+| Component | Status | Notes |
+|-----------|--------|-------|
+| PMODE algorithm | ✅ Working | Full implementation in pca_de.py |
+| HECO-PDE algorithm | ✅ Working | Decomposition + PCA + epsilon |
+| NSGA-II | ✅ Working | Full SBX + polynomial mutation |
+| WebSocket streaming | ✅ Working | consumers/simulation.py + useWebSocket.js |
+| Celery task dispatch | ✅ Working | run_algorithm_task in tasks.py |
+| Experiment CRUD | ✅ Working | Full REST API |
+| Generation storage | ✅ Working | Sampled ~50 gens per run |
+| Hypervolume (2D) | ✅ Working | Exact algorithm |
+| Hypervolume (3D) | ✅ Working | WFG-based |
+| Hypervolume (4D+) | ✅ Working | Monte Carlo |
+| Wilcoxon tests | ✅ Working | In analytics/statistics.py |
+| ZDT1–6 problems | ✅ Working | With analytical Pareto fronts |
+| DTLZ1–7 problems | ✅ Working | Scalable objectives |
+| CEC 2017 problems | ✅ Working | Constrained suite |
+| Engineering problems | ✅ Working | Welded beam, pressure vessel, etc. |
+| Market data ingest | ✅ Working | yfinance + MarketAsset models |
+| PCA covariance | ✅ Working | MarketCovarianceMatrix model |
+| Redux state management | ✅ Working | 4 slices, well-structured |
+| Axios API client | ✅ Working | All endpoints mapped |
+| ExperimentDetail live view | ✅ Working | RunCard + WebSocket updates |
+| Pareto front chart | ✅ Working | Plotly 2D/3D with format handling |
 
-**D3. MO-CMA-ES** — Igel et al., 2007
-- "Covariance Matrix Adaptation for Multi-Objective Optimization"
-- Extends CMA-ES to multiobjective problems
-- *To implement*: Shows how covariance adaptation generalizes to MOO
+### 4.2 What Is Incomplete or Broken
 
-**D4. PCA for Portfolio Optimization** — Jolliffe, 2002
-- Principal Components in Finance: factor models, risk decomposition
-- *To implement*: Use PCA on stock return covariance matrix as problem structure
+| Component | Issue | Severity |
+|-----------|-------|----------|
+| JADE algorithm | Skeleton exists, operators not implemented | HIGH |
+| SPEA2 algorithm | Missing `_variation()` and `_mating_selection()` | HIGH |
+| Portfolio views.py | `n_runs` field used but doesn't exist on Experiment model | HIGH |
+| Factor attribution | PortfolioBacktestResult field exists, no computation | MEDIUM |
+| WFG / MW benchmarks | Not implemented but listed in roadmap | MEDIUM |
+| IGD+ metric | Superior to IGD but not implemented | MEDIUM |
+| Performance profiles | Statistical comparison plots not implemented | MEDIUM |
+| Real hyperspectral data | Only synthetic data in data_loader.py | MEDIUM |
+| JADE adaptive params | F and CR adaptation from history not implemented | HIGH |
+| SPEA2 archive truncation | Archive truncation using MST not implemented | HIGH |
+| Black-Litterman model | Mentioned in roadmap, not implemented | LOW |
+| ESG objective | Portfolio model supports it, no data source | LOW |
+| Multi-period portfolio | Constraint type exists, no solver | LOW |
+| Convergence chart page | Missing dedicated convergence analysis page | MEDIUM |
+| Statistical comparison UI | No violin/box plot comparison across runs | MEDIUM |
+| Run history page | No way to view all historical runs globally | LOW |
 
-**D5. Manifold Learning in Optimization** — Shir et al., 2010
-- "Enhancing DE using Manifold Learned Mutation"
-- Uses Isomap/LLE instead of linear PCA for nonlinear manifolds
-- *To implement*: Kernel PCA and Isomap variants for PMODE
+### 4.3 Sync Audit: Backend ↔ Frontend
 
-**D6. Incremental PCA** — Ross et al., 2008
-- "Incremental Learning for Robust Visual Tracking"
-- Online PCA update without full recomputation
-- *To implement*: Streaming PCA for real-time portfolio rebalancing
+| API Endpoint | Backend | Frontend Client | Status |
+|---|---|---|---|
+| GET /experiments/ | ✅ | experimentsAPI.list() | ✅ Synced |
+| POST /experiments/ | ✅ | experimentsAPI.create() | ✅ Synced |
+| GET /experiments/:id/ | ✅ | experimentsAPI.get(id) | ✅ Synced |
+| POST /experiments/:id/add_run/ | ✅ | experimentsAPI.addRun(id, data) | ✅ Synced |
+| POST /experiments/:id/compare/ | ✅ | experimentsAPI.compare(id) | ✅ Synced |
+| GET /experiments/:id/convergence_data/ | ✅ | experimentsAPI.convergenceData(id) | ✅ Synced |
+| POST /experiments/runs/:id/cancel/ | ✅ | runsAPI.cancel(id) | ✅ Synced |
+| GET /experiments/runs/:id/pareto_animation/ | ✅ | runsAPI.paretoAnimation(id) | ✅ Synced |
+| GET /experiments/runs/:id/pca_analysis/ | ✅ | runsAPI.pcaAnalysis(id) | ✅ Synced |
+| GET /problems/ | ✅ | problemsAPI.list() | ✅ Synced |
+| GET /problems/:name/ | ✅ | problemsAPI.get(name) | ✅ Synced |
+| POST /problems/:name/evaluate/ | ✅ | problemsAPI.evaluate(name, x) | ✅ Synced |
+| GET /algorithms/ | ✅ | algorithmsAPI.list() | ✅ Synced |
+| GET /algorithms/:name/ | ✅ | algorithmsAPI.get(name) | ✅ Synced |
+| GET /market/assets/ | ✅ | marketAPI.listAssets() | ✅ Synced |
+| POST /market/assets/:id/sync/ | ✅ | marketAPI.syncAsset(id) | ✅ Synced |
+| GET /market/universes/ | ✅ | marketAPI.listUniverses() | ✅ Synced |
+| GET /market/universes/:id/ | ✅ | marketAPI.getUniverse(id) | ✅ Synced |
+| POST /market/universes/:id/process_analytics/ | ✅ | marketAPI.processAnalytics(id) | ✅ Synced |
+| GET /market/universes/:id/latest_covariance/ | ✅ | marketAPI.getLatestCovariance(id) | ✅ Synced |
+| GET /portfolio/problems/ | ✅ | portfolioAPI.listProblems() | ✅ Synced |
+| POST /portfolio/problems/ | ✅ | portfolioAPI.createProblem(data) | ✅ Synced |
+| POST /portfolio/problems/:id/optimize/ | ✅ (BUG) | portfolioAPI.optimize(id, config) | ⚠️ Bug |
+| WS /ws/simulation/:id/ | ✅ | createWebSocket(runId) | ✅ Synced |
 
----
-
-### Category E: Performance Metrics & Statistical Analysis (5 papers)
-
-**E1. Hypervolume Indicator** — Zitzler, 1999
-- "Evolutionary Algorithms for Multiobjective Optimization: Methods and Applications"
-- *Status*: Implemented (2D exact, 3D WFG, Monte Carlo) — add exact WFG for all dims
-
-**E2. IGD and IGD+** — Ishibuchi et al., 2015
-- "Modified Distance Calculation in Generational Distance and Inverted Generational Distance"
-- IGD+ is weakly Pareto compliant, unlike standard IGD
-- *To implement*: Add IGD+ as primary metric (better theoretical properties)
-
-**E3. Performance Profiles** — Dolan & More, 2002
-- "Benchmarking Optimization Software with Performance Profiles"
-- Cumulative distribution of performance ratios across problem instances
-- *To implement*: Standard tool in operations research for fair comparison
-
-**E4. Friedman Test & Holm Correction** — García et al., 2010
-- "Advanced Nonparametric Tests for Multiple Comparisons in the Design of Experiments"
-- Multi-algorithm ranking with post-hoc correction
-- *To implement*: More rigorous than pairwise Wilcoxon for many algorithms
-
-**E5. EAF — Empirical Attainment Function** — López-Ibáñez et al., 2010
-- "The Hypervolume Indicator: Problems and Algorithms"
-- Stochastic characterization of algorithm behavior across runs
-- *To implement*: EAF plots for visualizing algorithm variability
-
----
-
-### Category F: Quantitative Finance & Portfolio Optimization (12 papers)
-
-**F1. Markowitz Mean-Variance** — Markowitz, 1952
-- "Portfolio Selection"
-- Minimize variance, maximize expected return — the original multiobjective problem
-- *To implement*: Classic MV frontier computed by PMODE/HECO-PDE vs analytical solution
-
-**F2. Cardinality-Constrained Portfolio** — Chang et al., 2000
-- "Heuristics for Cardinality Constrained Portfolio Optimisation"
-- NP-hard constraint: hold at most K assets
-- *To implement*: Perfect for our constrained MOO framework — penalty for K+1 assets
-
-**F3. Black-Litterman Model** — Black & Litterman, 1992
-- "Global Portfolio Optimization"
-- Bayesian update of market equilibrium returns with investor views
-- *To implement*: Use BL returns as the expected return input for portfolio optimization
-
-**F4. CVaR Portfolio Optimization** — Rockafellar & Uryasev, 2000
-- "Optimization of Conditional Value-at-Risk"
-- CVaR is a coherent risk measure, linear program for historical CVaR
-- *To implement*: Minimize CVaR as one objective alongside return
-
-**F5. Multi-Objective Portfolio** — Steuer et al., 2005
-- "Multiple Criteria Decision Making Combined with Finance"
-- 3+ objective portfolio: return, variance, skewness, kurtosis, CVaR, liquidity
-- *To implement*: 4-objective portfolio as DTLZ-equivalent real-world problem
-
-**F6. Factor Models (CAPM, Fama-French)** — Fama & French, 1993
-- "Common Risk Factors in the Returns on Stocks and Bonds"
-- PCA on factor loadings aligns naturally with our PCA mutation operator
-- *To implement*: Factor-based expected return estimation + risk decomposition
-
-**F7. PCA for Stock Returns** — Connor & Korajczyk, 1988
-- "Risk and Return in an Equilibrium APT"
-- Statistical factors from PCA of return covariance matrix
-- *To implement*: Pre-process market data with PCA, use factors as problem structure
-
-**F8. Momentum Strategy** — Jegadeesh & Titman, 1993
-- "Returns to Buying Winners and Selling Losers"
-- Momentum signal for expected return estimation
-- *To implement*: Momentum + mean-reversion combined objective portfolio
-
-**F9. Maximum Sharpe Ratio Portfolio** — Sharpe, 1994
-- "The Sharpe Ratio"
-- Tangency portfolio on efficient frontier
-- *To implement*: As single-objective DE benchmark, verify PMODE finds it on Pareto front
-
-**F10. ESG/Sustainable Portfolio** — Pedersen et al., 2021
-- "Responsible Investing: The ESG-Efficient Frontier"
-- 3-objective: return, risk, ESG score
-- *To implement*: Add ESG as third objective using simulated ESG scores
-
-**F11. Rebalancing & Transaction Costs** — Perold, 1988
-- "The Implementation Shortfall: Paper Versus Reality"
-- Multi-period portfolio with transaction cost penalty constraints
-- *To implement*: Dynamic portfolio rebalancing problem for HECO-PDE
-
-**F12. Robust Portfolio Optimization** — Fabozzi et al., 2007
-- "Robust Portfolio Optimization and Management"
-- Worst-case optimization under uncertainty in returns/covariance
-- *To implement*: Minimax portfolio as constrained multiobjective problem
+**Overall sync state: 22/23 endpoints synced. 1 bug in portfolio optimize.**
 
 ---
 
-## 4. Quantitative Finance Integration
+## 5. Backend Issues & Improvement Plan
 
-### Why This Paper is Perfect for Finance
+### 5.1 Critical Bugs (Fix First)
 
-1. **Portfolio optimization is inherently multiobjective**: Return vs Risk vs Liquidity vs ESG
-2. **Financial data has strong PCA structure**: Stock returns are driven by 3-5 latent factors
-3. **PCA mutation will naturally capture factor structure**: The algorithm will discover Fama-French factors endogenously
-4. **Constraints are everywhere in finance**: Sector limits, position limits, turnover constraints, regulatory requirements
-5. **Real Pareto fronts matter**: The efficient frontier is the Pareto front of return-vs-risk
+#### BUG-001: Portfolio views.py — Invalid field `n_runs`
 
-### The Stock Market Connection
-
-#### Portfolio as a Multiobjective Optimization Problem
-
+**File:** `backend/portfolio/views.py` ~line 32
+**Issue:** Setting `n_runs` on Experiment model, which has no such field.
+```python
+# BUG: Experiment model has no n_runs field
+experiment.n_runs = 1
+experiment.save()
 ```
-Variables: x = [x₁, x₂, ..., xₙ]  (weights in n assets, Σxᵢ = 1)
-
-Objectives (minimize all):
-  f₁(x) = -E[r]·x              (negative return — maximize return)
-  f₂(x) = x'·Σ·x               (portfolio variance — minimize risk)
-  f₃(x) = -Sharpe(x)            (negative Sharpe ratio)
-  f₄(x) = CVaR(x, 95%)          (tail risk)
-  f₅(x) = Turnover(x, x_prev)   (transaction costs)
-
-Constraints:
-  g₁: Σxᵢ = 1                   (full investment)
-  g₂: xᵢ ≥ 0 ∀i               (long-only, or allow shorts)
-  g₃: xᵢ ≤ 0.20 ∀i            (max 20% single position)
-  g₄: Σᵢ∈sector xᵢ ≤ 0.35     (max 35% per sector)
-  g₅: |{i: xᵢ > 0}| ≤ K       (cardinality constraint — NP-hard)
-  g₆: βₚ ∈ [0.8, 1.2]          (market beta constraint)
-  g₇: Turnover ≤ 0.10          (max 10% monthly turnover)
+**Fix:** Remove the `n_runs` assignment entirely. The run count is derived from `experiment.runs.count()`.
+```python
+# CORRECT: just save without n_runs
+experiment.save()
 ```
 
-#### Why PCA is Especially Powerful Here
+#### BUG-002: JADE algorithm incomplete
 
-Stock returns covariance matrix has strong PCA structure:
-- PC1 ≈ Market factor (CAPM beta)
-- PC2 ≈ Size factor (Fama-French SMB)
-- PC3 ≈ Value factor (Fama-French HML)
-- PC4 ≈ Momentum factor
-- PC5-10 ≈ Industry factors
+**File:** `backend/algorithms/core/jade.py`
+**Issue:** `run()` method likely calls methods that don't have full implementations.
+**Fix:** Complete JADE implementation per Zhang & Sanderson 2009:
+```python
+class JADE(BaseOptimizer):
+    def __init__(self, config, problem):
+        super().__init__(config, problem)
+        self.mu_F = 0.5       # mean of Cauchy distribution for F
+        self.mu_CR = 0.5      # mean of Normal distribution for CR
+        self.archive = []     # external archive of replaced solutions
+        self.c = 0.1          # learning rate for parameter adaptation
 
-When PMODE/HECO-PDE applies PCA to the portfolio weight population, it discovers these factor directions and mutates efficiently along them — essentially doing Fama-French factor tilting automatically!
+    def _adapt_parameters(self, S_F, S_CR):
+        """Update mu_F and mu_CR using successful values."""
+        if S_F:
+            self.mu_F = (1 - self.c) * self.mu_F + self.c * (
+                sum(f**2 for f in S_F) / sum(S_F)  # Lehmer mean
+            )
+        if S_CR:
+            self.mu_CR = (1 - self.c) * self.mu_CR + self.c * (
+                sum(S_CR) / len(S_CR)  # arithmetic mean
+            )
 
-### Real Data Integration Plan
-
-#### Data Sources
-- **Yahoo Finance** (via `yfinance`): Free historical OHLCV data for S&P 500 stocks
-- **FRED API**: Risk-free rate, macroeconomic factors (GDP, inflation, VIX)
-- **Alpha Vantage**: Real-time quotes, fundamentals (with free API key)
-- **Quandl/Nasdaq Data Link**: Professional datasets (optional)
-
-#### Market Data Pipeline
+    def _mutate(self, i, population, F):
+        """DE/current-to-pbest/1 mutation."""
+        n = len(population)
+        # Select from top p% of population (p-best)
+        p = max(2, int(0.05 * n))
+        sorted_by_fitness = sorted(range(n), key=lambda k: population[k].rank)
+        pbest_idx = sorted_by_fitness[np.random.randint(0, p)]
+        x_pbest = population[pbest_idx]
+        # Select r2 from population ∪ archive
+        combined = population + self.archive
+        r2 = np.random.choice([j for j in range(len(combined)) if j != i])
+        r3 = np.random.choice([j for j in range(n) if j != i and j != pbest_idx])
+        v = population[i].x + F * (x_pbest.x - population[i].x) + F * (population[r3].x - combined[r2].x)
+        return np.clip(v, self.problem.bounds[:, 0], self.problem.bounds[:, 1])
 ```
-Raw OHLCV → Returns Calculation → Covariance Estimation → PCA Decomposition
-     ↓
-Expected Returns (Historical / Black-Litterman / Factor Model)
-     ↓
-Portfolio Optimization Problem Instance
-     ↓
-PMODE / HECO-PDE Run
-     ↓
-Pareto-Optimal Portfolios → Visualization → Selection
+
+#### BUG-003: SPEA2 incomplete — missing variation operators
+
+**File:** `backend/algorithms/core/spea2.py`
+**Issue:** `_variation()` and `_mating_selection()` referenced but not defined.
+**Fix:** Implement per Zitzler 2001:
+```python
+def _mating_selection(self, archive, population):
+    """Binary tournament selection from combined archive + population."""
+    combined = archive + population
+    selected = []
+    for _ in range(len(population)):
+        i, j = np.random.choice(len(combined), 2, replace=False)
+        winner = combined[i] if combined[i].fitness < combined[j].fitness else combined[j]
+        selected.append(winner)
+    return selected
+
+def _variation(self, parents):
+    """SBX crossover + polynomial mutation."""
+    offspring = []
+    for i in range(0, len(parents) - 1, 2):
+        c1, c2 = self._sbx_crossover(parents[i].x, parents[i+1].x)
+        c1 = self._poly_mutation(c1)
+        c2 = self._poly_mutation(c2)
+        offspring.append(Individual(c1))
+        offspring.append(Individual(c2))
+    return offspring
 ```
 
 ---
 
-## 5. Complete Feature Roadmap
+### 5.2 Performance Issues
 
-### Phase 1: Core Platform (Current State + Extensions)
-- [x] PMODE, HECO-PDE, MODE, NSGA-II algorithms
-- [x] ZDT, DTLZ, Engineering benchmark problems
-- [x] Real-time WebSocket streaming
-- [x] Experiment management (CRUD)
-- [x] Performance metrics (HV, IGD, GD, Spread)
-- [x] Algorithm comparison with Wilcoxon tests
-- [x] PostgreSQL + Redis + Celery backend
-- [ ] **Missing**: CEC2017 full implementation
-- [ ] **Missing**: 3D Pareto front visualization
-- [ ] **Missing**: Algorithm animation/replay mode
+#### PERF-001: N+1 query problem in ExperimentSerializer
 
-### Phase 2: Algorithm Library Expansion
-- [ ] SPEA2, IBEA, SMS-EMOA, GDE3, MOPSO
-- [ ] JADE, SHADE, L-SHADE, SaDE, EPSDE, jDE, CoBiDE
-- [ ] MO-CMA-ES (covariance matrix adaptation)
-- [ ] Kernel PCA and Isomap mutation variants
-- [ ] All 7 DE mutation strategies (rand/1, best/1, rand/2, best/2, current-to-best/1, current-to-rand/1, rand-to-best/1)
-- [ ] 5 constraint handling methods comparison
-- [ ] IGD+, Performance Profiles, Friedman ranking, EAF
-
-### Phase 3: Financial Module
-- [ ] Market data ingestion pipeline (yfinance)
-- [ ] Portfolio optimization problem class
-- [ ] Cardinality-constrained portfolio
-- [ ] CVaR / VaR objectives
-- [ ] ESG objective
-- [ ] Multi-period rebalancing problem
-- [ ] Black-Litterman return estimator
-- [ ] Factor model (PCA factors + Fama-French)
-- [ ] Efficient frontier visualization
-- [ ] Portfolio analytics dashboard
-- [ ] Backtesting engine
-
-### Phase 4: Advanced Features
-- [ ] Interactive Pareto front exploration (click a point → see portfolio details)
-- [ ] What-if analysis (move the risk/return slider)
-- [ ] Parallel algorithm race (run all algorithms simultaneously, watch in real-time)
-- [ ] Algorithm tournament mode (bracket-style competition)
-- [ ] 3D/4D Pareto front visualization (Three.js or Plotly 3D)
-- [ ] PCA evolution animation (watch PCs change during optimization)
-- [ ] Export to Excel/PDF/LaTeX
-- [ ] Jupyter notebook integration
-- [ ] API key generation for programmatic access
-
-### Phase 5: Quantitative Research Tools
-- [ ] Backtest portfolios on selected Pareto front solutions
-- [ ] Walk-forward optimization with rolling window
-- [ ] Monte Carlo simulation of portfolio returns
-- [ ] Stress testing (2008 crisis, 2020 crash scenarios)
-- [ ] Factor attribution analysis
-- [ ] Portfolio rebalancing calendar
-- [ ] Transaction cost modeling
-- [ ] Sharpe ratio surface visualization
-
----
-
-## 6. Backend Architecture Plan
-
-### Django App Structure (Extended)
-
-```
-backend/
-├── pca_de/                     # Django project config
-│   ├── settings.py
-│   ├── settings_prod.py        # Production settings
-│   ├── urls.py
-│   ├── asgi.py                 # Channels WebSocket
-│   └── celery.py
-│
-├── experiments/                # Core experiment management (exists)
-├── algorithms/                 # Algorithm implementations (exists)
-├── problems/                   # Benchmark problems (exists)
-│
-├── market_data/                # NEW: Financial data module
-│   ├── models.py               # Asset, PriceHistory, FactorData, MarketUniverse
-│   ├── fetchers/
-│   │   ├── yahoo.py            # yfinance wrapper
-│   │   ├── fred.py             # FRED macro data
-│   │   └── alpha_vantage.py    # Real-time quotes
-│   ├── processors/
-│   │   ├── returns.py          # Return calculation, rolling windows
-│   │   ├── covariance.py       # Covariance estimation (sample, shrinkage, DCC-GARCH)
-│   │   ├── factors.py          # PCA factors, Fama-French, momentum
-│   │   └── risk_metrics.py     # VaR, CVaR, drawdown
-│   ├── tasks.py                # Celery tasks: daily data updates
-│   ├── views.py                # API endpoints for market data
-│   └── serializers.py
-│
-├── portfolio/                  # NEW: Portfolio optimization module
-│   ├── models.py               # PortfolioUniverse, PortfolioConstraint, OptimizationRun, BacktestResult
-│   ├── problems/
-│   │   ├── base.py             # PortfolioOptimizationProblem base class
-│   │   ├── mean_variance.py    # Classic MV optimization
-│   │   ├── cardinality.py      # Cardinality-constrained
-│   │   ├── cvar_portfolio.py   # CVaR minimization
-│   │   ├── esg_portfolio.py    # ESG 3-objective
-│   │   ├── multi_period.py     # Dynamic rebalancing
-│   │   └── robust.py          # Robust/minimax portfolio
-│   ├── analytics/
-│   │   ├── performance.py      # Sharpe, Sortino, Calmar, Max Drawdown
-│   │   ├── attribution.py      # Factor attribution, Brinson decomposition
-│   │   └── backtest.py         # Walk-forward backtest engine
-│   ├── tasks.py                # Celery: backtest, optimization run
-│   ├── views.py                # Portfolio API endpoints
-│   └── serializers.py
-│
-├── analytics/                  # NEW: Statistical analysis module
-│   ├── metrics/
-│   │   ├── hypervolume.py      # WFG algorithm (exact any-dim)
-│   │   ├── igd_plus.py         # IGD+ (Pareto-compliant)
-│   │   ├── eaf.py              # Empirical Attainment Function
-│   │   └── performance_profile.py  # Dolan-More profiles
-│   ├── statistics/
-│   │   ├── wilcoxon.py         # Pairwise Wilcoxon tests
-│   │   ├── friedman.py         # Friedman + Holm post-hoc
-│   │   └── bootstrap.py        # Bootstrap confidence intervals
-│   └── reports/
-│       ├── latex_export.py     # Generate LaTeX tables
-│       └── excel_export.py     # Excel report with charts
-│
-├── users/                      # NEW: User management
-│   ├── models.py               # User profile, API keys
-│   ├── views.py                # Auth, profile, API key management
-│   └── serializers.py
-│
-└── notifications/              # NEW: Alert system
-    ├── models.py               # NotificationRule, Alert
-    ├── tasks.py                # Check conditions, send alerts
-    └── channels.py             # WebSocket notifications
+**File:** `backend/experiments/serializers.py` line 52
+**Issue:** `runs = AlgorithmRunListSerializer(many=True, read_only=True)` — Django will issue N separate DB queries for each run's related data unless `prefetch_related` is used.
+**Fix:** In `ExperimentViewSet.get_queryset()`:
+```python
+def get_queryset(self):
+    return Experiment.objects.prefetch_related(
+        'runs',
+        'runs__generations',
+    ).all()
 ```
 
-### API Endpoints — Complete Plan
+#### PERF-002: Generation data over-fetching in API
 
+**File:** `backend/experiments/serializers.py` line 17
+**Issue:** `AlgorithmRunSerializer` includes ALL generations inline. For runs with 500+ generations, this returns megabytes of JSON on every experiment detail fetch.
+**Fix:** Never inline generations in run serializer. Use separate endpoint `/runs/:id/generations/` or the existing `convergence_data` endpoint.
+```python
+# REMOVE generations field from AlgorithmRunSerializer
+# Keep: AlgorithmRunListSerializer (already has no generations) ✓
+# The convergence_data endpoint is the right way to get gen data
 ```
-# Core Optimization
-GET/POST    /api/experiments/
-GET/PUT/DEL /api/experiments/{id}/
-POST        /api/experiments/{id}/add_run/
-GET         /api/experiments/{id}/compare/
-GET         /api/experiments/{id}/convergence_data/
-POST        /api/experiments/{id}/export/
 
-GET         /api/algorithms/
-GET         /api/algorithms/{name}/
-GET         /api/algorithms/{name}/variants/
+#### PERF-003: Hypervolume recalculated per generation without caching
 
-GET         /api/problems/
-GET         /api/problems/{name}/
-POST        /api/problems/{name}/evaluate/
-GET         /api/problems/{name}/true_pareto_front/
+**File:** `backend/algorithms/core/metrics.py`
+**Issue:** HV computed fresh every generation even when reference point hasn't changed and population barely moved.
+**Fix:** Cache reference point, only recompute when Pareto front changes by >1%.
 
-# Market Data
-GET         /api/market/assets/
-GET         /api/market/assets/{ticker}/
-GET         /api/market/assets/{ticker}/history/
-POST        /api/market/universes/          (create stock universe)
-GET         /api/market/universes/
-GET         /api/market/universes/{id}/correlation_matrix/
-GET         /api/market/universes/{id}/pca_factors/
-POST        /api/market/universes/{id}/refresh/
+#### PERF-004: PCA refitted too frequently on small populations
 
-# Portfolio Optimization
-POST        /api/portfolio/problems/
-GET         /api/portfolio/problems/
-GET         /api/portfolio/problems/{id}/
-POST        /api/portfolio/optimize/        (launch optimization)
-GET         /api/portfolio/runs/
-GET         /api/portfolio/runs/{id}/
-GET         /api/portfolio/runs/{id}/pareto_solutions/
-POST        /api/portfolio/runs/{id}/backtest/
-GET         /api/portfolio/runs/{id}/analytics/
-
-# Analytics
-GET         /api/analytics/experiments/{id}/performance_profile/
-GET         /api/analytics/experiments/{id}/eaf/
-GET         /api/analytics/experiments/{id}/friedman_ranking/
-POST        /api/analytics/export/latex/
-POST        /api/analytics/export/excel/
-
-# User
-POST        /api/auth/register/
-POST        /api/auth/login/
-POST        /api/auth/logout/
-GET         /api/user/profile/
-POST        /api/user/api_keys/
-
-# WebSocket
-ws://       /ws/runs/{run_id}/              (live generation updates)
-ws://       /ws/portfolio/{run_id}/         (live portfolio optimization)
-ws://       /ws/market/                     (real-time market data feed)
-ws://       /ws/notifications/              (alerts and system notifications)
+**File:** `backend/algorithms/core/pca_de.py`
+**Issue:** PCA refit cost is O(n · d²) — on small populations (N=50) this is cheap, but on N=200+ with D=20+ variables, every 5 generations is expensive.
+**Fix:** Make default `pca_interval` scale with population:
+```python
+pca_interval = max(5, int(np.sqrt(config.pop_size)))
 ```
 
 ---
 
-## 7. Database Schema — Full Design
+### 5.3 Architectural Improvements
 
-### PostgreSQL Tables
+#### ARCH-001: Add missing database indexes
+
+**File:** `backend/experiments/models.py`
+```python
+class Generation(models.Model):
+    class Meta:
+        indexes = [
+            models.Index(fields=['run', 'generation_number']),  # ADD: most common query
+            models.Index(fields=['run', '-generation_number']), # ADD: latest-first
+        ]
+```
+
+#### ARCH-002: Add generation number to WebSocket messages
+
+**File:** `backend/algorithms/tasks.py`
+**Issue:** WebSocket messages include `generation` number but not `total_generations` (max_gen). Frontend has to infer max_gen from config.
+**Fix:** Always include `max_gen` in the "generation" message:
+```python
+await channel_layer.group_send(group_name, {
+    'type': 'simulation_update',
+    'generation': gen_num,
+    'max_gen': config['max_gen'],  # ADD THIS
+    'progress': progress,
+    ...
+})
+```
+
+#### ARCH-003: Celery task error handling improvements
+
+**File:** `backend/algorithms/tasks.py`
+**Issue:** If the algorithm throws an unhandled exception mid-run, the `AlgorithmRun` status may be left as "running" forever.
+**Fix:** Wrap the entire task in try/except/finally:
+```python
+@app.task(bind=True, name='algorithms.run_algorithm_task')
+def run_algorithm_task(self, run_id, ...):
+    try:
+        # ... algorithm execution ...
+    except Exception as e:
+        run.status = 'failed'
+        run.error_message = str(e)
+        run.save(update_fields=['status', 'error_message'])
+        # Send error via WebSocket
+        channel_layer.group_send(group_name, {
+            'type': 'simulation_update',
+            'status': 'error',
+            'error': str(e),
+        })
+        raise  # re-raise for Celery retry logic
+    finally:
+        # Always clean up the WebSocket group
+        pass
+```
+
+#### ARCH-004: Add pagination to experiments list
+
+**File:** `backend/experiments/views.py`
+**Issue:** `ExperimentViewSet` returns all experiments without pagination. After 100+ experiments, this becomes slow.
+**Fix:**
+```python
+class ExperimentViewSet(viewsets.ModelViewSet):
+    pagination_class = PageNumberPagination  # ADD
+    page_size = 20
+```
+Frontend marketSlice already handles paginated responses via `p?.results ?? p` pattern.
+
+#### ARCH-005: Add CORS allow-list for production
+
+**File:** `backend/pca_de/settings.py`
+**Issue:** `CORS_ALLOW_ALL_ORIGINS = True` is fine for development but would be a security issue in production.
+**Fix:** Add environment-based CORS:
+```python
+if DEBUG:
+    CORS_ALLOW_ALL_ORIGINS = True
+else:
+    CORS_ALLOWED_ORIGINS = os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',')
+```
+
+#### ARCH-006: Market data sync is synchronous in development
+
+**File:** `backend/market_data/views.py`
+**Issue:** `sync()` action dispatches Celery task but returns immediately. If Celery is not running (dev mode), sync silently does nothing.
+**Fix:** Add fallback synchronous execution when Celery unavailable:
+```python
+try:
+    task = sync_market_data_task.delay(asset.id)
+except Exception:
+    # Celery unavailable — run synchronously
+    sync_market_data_task(asset.id)
+```
+
+---
+
+### 5.4 Missing Backend Features
+
+#### FEAT-001: Population diversity metrics
+
+Add diversity tracking per generation:
+```python
+def compute_diversity(population):
+    """Mean pairwise distance in objective space."""
+    fronts = [ind.f for ind in population if ind.feasible]
+    if len(fronts) < 2:
+        return 0.0
+    dists = []
+    for i, a in enumerate(fronts):
+        for b in fronts[i+1:]:
+            dists.append(np.linalg.norm(np.array(a) - np.array(b)))
+    return np.mean(dists)
+```
+
+#### FEAT-002: Reference point sensitivity analysis
+
+For hypervolume to be meaningful, the reference point must be consistent across runs. Add:
+```python
+# Store and reuse reference point from problem definition
+# ZDT/DTLZ problems have well-known reference points
+# For unknown problems: use 1.1 * max objective across ALL runs in the experiment
+```
+
+#### FEAT-003: Statistical comparison endpoint improvements
+
+`POST /experiments/:id/compare/` should return:
+- Wilcoxon test matrix (already exists)
+- Friedman test (global ranking)
+- Performance profiles (not yet implemented)
+- Effect size (Cohen's d) for each metric
+
+#### FEAT-004: Run duplication / re-run with different config
+
+`POST /experiments/runs/:id/duplicate/` — create a new run copying the algorithm + config from an existing run. Useful for hyperparameter sweeps.
+
+#### FEAT-005: Experiment export
+
+`GET /experiments/:id/export/` — Download full experiment as JSON or CSV (all generations + metrics) for offline analysis.
+
+---
+
+## 6. Frontend Issues & UI/UX Improvement Plan
+
+### 6.1 Critical Bugs
+
+#### FE-BUG-001: WebSocket connects for ALL runs regardless of status
+
+**File:** `src/pages/ExperimentDetail.js` line 25
+**Issue:** `useSimulationWebSocket(run.status === 'running' ? run.id : null)` — This conditional is correct but the hook still instantiates and may create WebSocket connections for completed runs when component remounts.
+**Fix:** Add cleanup and ensure no WS opened for terminal statuses:
+```javascript
+const TERMINAL_STATUSES = ['completed', 'failed', 'cancelled'];
+const wsRunId = TERMINAL_STATUSES.includes(run.status) ? null : run.id;
+const { cancel } = useSimulationWebSocket(wsRunId);
+```
+
+#### FE-BUG-002: marketSlice missing error handling for fetchUniverses
+
+**File:** `src/store/marketSlice.js` lines 46–48
+**Issue:** `fetchUniverses.fulfilled` handles success but there's no `fetchUniverses.rejected` case. If the server is down, the universes array stays empty and the user sees no feedback.
+```javascript
+// ADD to extraReducers:
+.addCase(fetchUniverses.rejected, (state, action) => {
+  state.loading = false;
+  state.error = action.error.message;
+})
+```
+
+#### FE-BUG-003: LiveParetoChart gets empty array on pending runs
+
+**File:** `src/pages/ExperimentDetail.js` line 58-60
+**Issue:** `pareto` falls back to `run.final_pareto_front || []` — for a newly pending run, this is empty but the chart renders an empty state with no message.
+**Fix:** Show "Waiting for first generation..." placeholder:
+```javascript
+{pareto.length === 0 && run.status === 'pending' && (
+  <div className="chart-placeholder">Waiting to start...</div>
+)}
+{pareto.length === 0 && run.status === 'running' && (
+  <div className="chart-placeholder">Running generation 0...</div>
+)}
+```
+
+#### FE-BUG-004: ETA calculation breaks on page reload
+
+**File:** `src/pages/ExperimentDetail.js` line 63-64
+**Issue:** `live.startTime` is stored in Redux in-memory. On page reload, `startTime` is undefined → `elapsed = 0` → ETA never shows for in-progress runs.
+**Fix:** Get `started_at` from the DB run object as fallback:
+```javascript
+const startTime = live.startTime || (run.started_at ? new Date(run.started_at).getTime() : null);
+const elapsed = startTime ? (Date.now() - startTime) / 1000 : 0;
+```
+
+---
+
+### 6.2 UI/UX Issues — High Priority
+
+#### UX-001: No loading skeleton on ExperimentDetail
+
+**Issue:** When loading an experiment, the page shows nothing until the full data arrives. With slow connections or many runs, this looks broken.
+**Fix:** Add skeleton placeholders:
+```jsx
+function RunCardSkeleton() {
+  return (
+    <div className="card animate-pulse" style={{ height: 280 }}>
+      <div className="h-4 bg-gray-200 rounded w-1/3 mb-3" />
+      <div className="h-3 bg-gray-200 rounded w-full mb-2" />
+      <div className="h-3 bg-gray-200 rounded w-2/3" />
+    </div>
+  );
+}
+```
+
+#### UX-002: Progress bar not visible enough during runs
+
+**Issue:** The progress bar in RunCard is thin and the green color is hard to see against dark backgrounds.
+**Fix:** Make progress bar taller (8px), add percentage text, use gradient:
+```css
+.progress-bar {
+  height: 8px;
+  background: linear-gradient(90deg, var(--accent) 0%, #6ee7b7 100%);
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+```
+
+#### UX-003: No empty state for Experiments list
+
+**Issue:** When no experiments exist, the page shows an empty table with no call-to-action.
+**Fix:** Add illustrated empty state:
+```jsx
+{experiments.length === 0 && (
+  <div className="empty-state">
+    <BeakerIcon className="icon-xl" />
+    <h3>No experiments yet</h3>
+    <p>Create your first experiment to start benchmarking algorithms.</p>
+    <Link to="/experiments/new" className="btn-primary">New Experiment</Link>
+  </div>
+)}
+```
+
+#### UX-004: Algorithm selection in NewExperiment has no parameter preview
+
+**Issue:** In the 3-step wizard, after selecting an algorithm there's no preview of what parameters will be used or their defaults.
+**Fix:** Show parameter summary card after selection:
+```jsx
+{selectedAlgorithms.includes(algo.name) && (
+  <div className="param-preview">
+    <div>Pop size: {algo.default_params.pop_size}</div>
+    <div>Max gen: {algo.default_params.max_gen}</div>
+    <div>F: {algo.default_params.F}</div>
+    <div>CR: {algo.default_params.CR}</div>
+  </div>
+)}
+```
+
+#### UX-005: No feedback when cancelling a run
+
+**Issue:** Clicking "Stop" fires the cancel WebSocket/API call but the UI doesn't change until the next poll (up to 1s delay).
+**Fix:** Optimistically update the status badge to "cancelling..." immediately:
+```javascript
+const handleCancel = () => {
+  setOptimisticStatus('cancelling');
+  cancel();
+};
+```
+
+#### UX-006: Charts are too small on mobile / small viewport
+
+**Issue:** Plotly and Recharts render with fixed heights (300px) that overflow on small screens.
+**Fix:** Make chart heights responsive:
+```javascript
+const chartHeight = window.innerWidth < 640 ? 200 : window.innerWidth < 1024 ? 260 : 320;
+```
+
+#### UX-007: No keyboard shortcuts for common actions
+
+**Fix:** Add keyboard shortcuts:
+- `N` → New experiment
+- `R` → Refresh current page
+- `Esc` → Close modals
+- `1`–`9` → Switch between sidebar items
+
+---
+
+### 6.3 UI/UX Issues — Medium Priority
+
+#### UX-008: Sidebar navigation has no active state highlighting for sub-routes
+
+**Issue:** Visiting `/experiments/new` doesn't highlight "Experiments" in sidebar.
+**Fix:** Use `useMatch` with parent path pattern:
+```javascript
+const isExperimentsActive = useMatch('/experiments/*');
+```
+
+#### UX-009: ParetoFrontChart doesn't indicate objective names
+
+**Issue:** Chart axes are labeled "f₁" and "f₂" generically. Should show actual objective names from the problem definition.
+**Fix:** Pass `objectiveNames` prop from problem data:
+```jsx
+<LiveParetoChart
+  pareto={pareto}
+  objectiveNames={problem?.objective_names || ['f₁', 'f₂']}
+/>
+```
+
+#### UX-010: No comparison view for multiple runs in same experiment
+
+**Issue:** When an experiment has 3 algorithms running, there's no side-by-side metric comparison table.
+**Fix:** Add `ComparisonTable` component showing all runs in a sortable table:
+```jsx
+<ComparisonTable
+  runs={experiment.runs.filter(r => r.status === 'completed')}
+  metrics={['final_hypervolume', 'final_igd', 'final_spread']}
+/>
+```
+
+#### UX-011: Convergence chart not accessible from ExperimentDetail
+
+**Issue:** `convergence_data` endpoint exists but no chart in ExperimentDetail shows metric progression across ALL runs on one chart.
+**Fix:** Add "Convergence Analysis" tab that shows hypervolume over generations for all completed runs overlaid:
+```jsx
+<ConvergenceChart
+  data={convergenceData}  // [{run_id, algorithm, generations: [{gen, hv}]}]
+  metric="hypervolume"
+/>
+```
+
+#### UX-012: About page is static text — should have interactive demos
+
+**Issue:** `/about` page shows text only with no visualizations or interactive elements.
+**Fix:** Add:
+- Animated PCA mutation visualization
+- Side-by-side Pareto front animation (with PCA vs without)
+- Paper citation with BibTeX copy button
+
+#### UX-013: Dashboard stats don't refresh in real-time
+
+**Issue:** Dashboard shows "3 running" but this number only updates on page load.
+**Fix:** Use polling (5s interval) or WebSocket subscription to update counts:
+```javascript
+useEffect(() => {
+  const interval = setInterval(() => dispatch(fetchExperiments()), 5000);
+  return () => clearInterval(interval);
+}, []);
+```
+
+#### UX-014: Algorithms page doesn't show algorithm availability status
+
+**Issue:** JADE and SPEA2 are listed but incomplete. Users might try to run them and get errors.
+**Fix:** Add "Beta" or "Experimental" badge to incomplete algorithms:
+```jsx
+{algo.status === 'experimental' && (
+  <span className="badge-yellow">Experimental</span>
+)}
+```
+
+---
+
+### 6.4 UI/UX Refactoring Plan
+
+#### REFACTOR-001: Introduce design tokens (CSS variables)
+
+**Current state:** Mix of Tailwind classes and inline styles with hardcoded values.
+**Target state:** All colors, spacing, and typography through CSS variables:
+```css
+:root {
+  /* Colors */
+  --bg:         #0f1117;
+  --bg-card:    #1a1d27;
+  --bg-hover:   #22263a;
+  --border:     #2a2e3f;
+  --border-sub: #1e2130;
+  --text:       #e2e8f0;
+  --text-2:     #94a3b8;
+  --text-3:     #64748b;
+  --accent:     #6366f1;
+  --accent-2:   #818cf8;
+  --success:    #22c55e;
+  --warning:    #f59e0b;
+  --error:      #ef4444;
+  --info:       #3b82f6;
+
+  /* Spacing */
+  --space-xs:   4px;
+  --space-sm:   8px;
+  --space-md:   16px;
+  --space-lg:   24px;
+  --space-xl:   32px;
+
+  /* Typography */
+  --font-mono:  'JetBrains Mono', 'Fira Code', monospace;
+  --font-sans:  'Inter', system-ui, sans-serif;
+  --text-xs:    11px;
+  --text-sm:    13px;
+  --text-base:  14px;
+  --text-lg:    16px;
+  --text-xl:    20px;
+}
+```
+
+#### REFACTOR-002: Standardize card component
+
+**Current state:** Inline styles for cards in every page component.
+**Target:** Single `<Card>` component:
+```jsx
+function Card({ title, actions, children, padding = 'md' }) {
+  return (
+    <div className={`card card-pad-${padding}`}>
+      {(title || actions) && (
+        <div className="card-header">
+          {title && <h3 className="card-title">{title}</h3>}
+          {actions && <div className="card-actions">{actions}</div>}
+        </div>
+      )}
+      <div className="card-body">{children}</div>
+    </div>
+  );
+}
+```
+
+#### REFACTOR-003: Standardize button variants
+
+**Current state:** Inconsistent button styling across pages.
+**Target:**
+```jsx
+// Variants: primary, secondary, ghost, danger, success
+<Button variant="primary" size="sm" loading={isLoading}>
+  Run Algorithm
+</Button>
+```
+
+#### REFACTOR-004: Centralize error handling
+
+**Current state:** Each page component handles API errors independently.
+**Target:** Global error boundary + toast notifications:
+```javascript
+// In Redux slices, all rejected actions dispatch a global error toast
+builder.addCase(fetchExperiment.rejected, (state, action) => {
+  toast.error(`Failed to load experiment: ${action.error.message}`);
+  state.loading = false;
+});
+```
+
+#### REFACTOR-005: Add React.memo + useMemo for chart components
+
+**Issue:** `LiveParetoChart` re-renders on every Redux state change even when `pareto` data hasn't changed.
+```javascript
+export const LiveParetoChart = React.memo(({ pareto, objectiveNames }) => {
+  const data = useMemo(() => formatParetoData(pareto), [pareto]);
+  // ...
+}, (prev, next) => prev.pareto === next.pareto);
+```
+
+---
+
+### 6.5 New Pages to Add
+
+#### NEW-PAGE-001: Global Run History
+
+Route: `/runs`
+Shows all AlgorithmRuns across all experiments, sortable by date/algorithm/HV/status.
+
+#### NEW-PAGE-002: Algorithm Benchmarking
+
+Route: `/benchmark`
+Predefined benchmark configurations (ZDT suite, DTLZ suite, CEC2017) with one-click execution:
+- Select problem suite
+- Select algorithms to compare
+- Run all combinations simultaneously
+- Auto-generate statistical comparison report
+
+#### NEW-PAGE-003: Parameter Sensitivity
+
+Route: `/sensitivity`
+For a given problem + algorithm:
+- Sweep F from 0.3 to 0.9 in 7 steps
+- Sweep CR from 0.1 to 0.9 in 9 steps
+- Show heatmap of final HV vs F × CR
+
+#### NEW-PAGE-004: PCA Analysis Dashboard
+
+Route: `/pca`
+Deep dive into PCA behavior:
+- Explained variance ratio over time (line chart)
+- PC direction vectors visualized as arrows on population scatter
+- Correlation between PCA interval and convergence speed
+
+---
+
+## 7. Backend + Frontend Integration Plan
+
+### 7.1 How to Run the Full Stack
+
+#### Prerequisites
+
+```bash
+# Install Python deps
+cd backend
+pip install -r requirements.txt
+
+# Install Node deps
+cd ..
+npm install
+
+# Start infrastructure
+redis-server                          # Terminal 1
+# Start PostgreSQL (system service or Docker)
+createdb pca_de_db                    # If using PostgreSQL directly
+
+# Run database migrations
+cd backend
+python manage.py migrate
+
+# Populate initial data
+python populate_market_data.py        # Seeds market assets + universes
+```
+
+#### Running (3 Terminals)
+
+```bash
+# Terminal 1: Django + Channels (ASGI)
+cd backend
+python manage.py runserver 0.0.0.0:8002
+
+# Terminal 2: Celery worker
+cd backend
+celery -A pca_de worker -l info -c 4
+
+# Terminal 3: React dev server
+npm start                             # Starts on port 3000
+```
+
+#### Environment Variables
+
+`.env` (project root, already exists):
+```env
+REACT_APP_API_URL=http://localhost:8002/api
+REACT_APP_WS_URL=ws://localhost:8002
+```
+
+`backend/.env` (create if missing):
+```env
+DEBUG=True
+SECRET_KEY=your-secret-key-here
+DATABASE_URL=postgresql://postgres:password@localhost:5432/pca_de_db
+REDIS_URL=redis://localhost:6379/0
+CELERY_BROKER_URL=redis://localhost:6379/0
+CELERY_RESULT_BACKEND=django-db
+```
+
+### 7.2 Docker Compose Setup (Recommended)
+
+Create `docker-compose.yml` at project root:
+
+```yaml
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: pca_de_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: ./backend
+    command: daphne -b 0.0.0.0 -p 8002 pca_de.asgi:application
+    ports:
+      - "8002:8002"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/pca_de_db
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      DEBUG: "True"
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+
+  celery:
+    build: ./backend
+    command: celery -A pca_de worker -l info -c 4
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/pca_de_db
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      REACT_APP_API_URL: http://localhost:8002/api
+      REACT_APP_WS_URL: ws://localhost:8002
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+```
+
+Backend `Dockerfile`:
+```dockerfile
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+RUN python manage.py collectstatic --noinput
+CMD ["daphne", "-b", "0.0.0.0", "-p", "8002", "pca_de.asgi:application"]
+```
+
+Frontend `Dockerfile`:
+```dockerfile
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json .
+RUN npm ci
+COPY . .
+CMD ["npm", "start"]
+```
+
+### 7.3 Integration Checklist
+
+Before running, verify these are in sync:
+
+**Step 1: Database models match serializers**
+```bash
+cd backend
+python manage.py makemigrations
+python manage.py migrate
+```
+
+**Step 2: Test WebSocket connection**
+```javascript
+// Browser console test
+const ws = new WebSocket('ws://localhost:8002/ws/simulation/test-id/');
+ws.onopen = () => console.log('✅ WebSocket connected');
+ws.onmessage = (e) => console.log('📨 Message:', e.data);
+ws.onerror = (e) => console.error('❌ Error:', e);
+```
+
+**Step 3: Test API connectivity**
+```bash
+curl http://localhost:8002/api/algorithms/
+# Should return list of algorithms
+
+curl http://localhost:8002/api/problems/
+# Should return list of problems
+```
+
+**Step 4: Test Celery connectivity**
+```bash
+cd backend
+python -c "
+from algorithms.tasks import run_algorithm_task
+result = run_algorithm_task.delay(999)
+print('Task dispatched:', result.id)
+"
+```
+
+**Step 5: Create a test experiment end-to-end**
+```bash
+# Create experiment
+curl -X POST http://localhost:8002/api/experiments/ \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Test","problem_name":"ZDT1","problem_config":{}}'
+
+# Add a run (use returned experiment ID)
+curl -X POST http://localhost:8002/api/experiments/1/add_run/ \
+  -H "Content-Type: application/json" \
+  -d '{"algorithm_name":"PMODE","config":{"pop_size":50,"max_gen":50}}'
+```
+
+### 7.4 Known Integration Issues to Fix
+
+#### INT-001: ASGI vs WSGI mismatch
+
+**Issue:** Running `python manage.py runserver` uses WSGI, which doesn't support WebSockets. Must use Daphne/Uvicorn for WebSocket support.
+**Fix:** Always start backend with:
+```bash
+daphne -b 0.0.0.0 -p 8002 pca_de.asgi:application
+```
+Or use `channels.runserver` if installed:
+```bash
+python manage.py runserver 0.0.0.0:8002
+# channels.runserver adds ASGI support when channels is in INSTALLED_APPS
+```
+
+#### INT-002: Redis channel layer must be configured for WebSockets to work
+
+**File:** `backend/pca_de/settings.py`
+**Required configuration:**
+```python
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {
+            'hosts': [os.environ.get('REDIS_URL', 'redis://localhost:6379/0')],
+        },
+    },
+}
+```
+If Redis is not running, WebSocket messages will silently fail.
+
+#### INT-003: CORS must allow WebSocket origin
+
+**Issue:** Browser may block WebSocket connection if CORS doesn't allow it.
+**Fix:** Django Channels handles WS separately from CORS. Ensure `ALLOWED_HOSTS` includes localhost:
+```python
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0']
+```
+
+#### INT-004: Frontend WebSocket URL must match backend port
+
+**File:** `src/api/client.js`
+```javascript
+const WS_BASE = process.env.REACT_APP_WS_URL || 'ws://localhost:8002';
+export const createWebSocket = (runId) =>
+  new WebSocket(`${WS_BASE}/ws/simulation/${runId}/`);
+```
+Must match `backend/pca_de/asgi.py` routing.
+
+#### INT-005: API URL trailing slash
+
+Django REST Framework requires trailing slashes on endpoints. All Axios calls must include trailing slash:
+```javascript
+// CORRECT:
+axios.get('/experiments/')
+axios.post('/experiments/1/add_run/')
+
+// WRONG (will 301 redirect, axios won't follow for POST):
+axios.post('/experiments/1/add_run')
+```
+The existing `client.js` handles this correctly for known endpoints. Watch for any new endpoints.
+
+---
+
+## 8. Database Schema — Full Design
+
+### Core Tables
 
 ```sql
--- ============================================
--- MARKET DATA TABLES
--- ============================================
-
-CREATE TABLE market_asset (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    ticker VARCHAR(20) UNIQUE NOT NULL,
-    name VARCHAR(255) NOT NULL,
-    sector VARCHAR(100),
-    industry VARCHAR(100),
-    market_cap BIGINT,
-    country VARCHAR(50),
-    currency VARCHAR(10) DEFAULT 'USD',
-    exchange VARCHAR(50),
-    is_active BOOLEAN DEFAULT true,
-    metadata JSONB DEFAULT '{}',
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
-);
-
-CREATE TABLE market_price_history (
-    id BIGSERIAL PRIMARY KEY,
-    asset_id UUID REFERENCES market_asset(id) ON DELETE CASCADE,
-    date DATE NOT NULL,
-    open DECIMAL(18,6),
-    high DECIMAL(18,6),
-    low DECIMAL(18,6),
-    close DECIMAL(18,6) NOT NULL,
-    adjusted_close DECIMAL(18,6),
-    volume BIGINT,
-    daily_return DECIMAL(12,8),
-    UNIQUE(asset_id, date)
-);
-CREATE INDEX ON market_price_history(asset_id, date DESC);
-CREATE INDEX ON market_price_history(date);
-
-CREATE TABLE market_universe (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name VARCHAR(255) NOT NULL,
-    description TEXT,
-    asset_ids UUID[] NOT NULL,    -- array of asset IDs
-    lookback_days INTEGER DEFAULT 252,  -- 1 year
-    rebalance_frequency VARCHAR(20) DEFAULT 'monthly',
-    created_by_id INTEGER REFERENCES auth_user(id),
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
-);
-
-CREATE TABLE market_factor_data (
-    id BIGSERIAL PRIMARY KEY,
-    universe_id UUID REFERENCES market_universe(id),
-    date DATE NOT NULL,
-    factor_name VARCHAR(50) NOT NULL,  -- 'MKT', 'SMB', 'HML', 'MOM', 'PC1', etc.
-    factor_value DECIMAL(12,8),
-    UNIQUE(universe_id, date, factor_name)
-);
-
-CREATE TABLE market_covariance_matrix (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    universe_id UUID REFERENCES market_universe(id),
-    estimation_date DATE NOT NULL,
-    method VARCHAR(50) DEFAULT 'sample',  -- 'sample', 'shrinkage', 'factor'
-    matrix_data JSONB NOT NULL,    -- {tickers: [], values: [[...]]}
-    pca_components JSONB,          -- {explained_variance: [], components: [[]]}
-    condition_number DECIMAL(15,4),
-    UNIQUE(universe_id, estimation_date, method)
-);
-
--- ============================================
--- PORTFOLIO OPTIMIZATION TABLES
--- ============================================
-
-CREATE TABLE portfolio_problem (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name VARCHAR(255) NOT NULL,
-    description TEXT,
-    universe_id UUID REFERENCES market_universe(id),
-    problem_type VARCHAR(50) NOT NULL,  -- 'mean_variance', 'cvar', 'esg', 'cardinality', 'multi_period'
-    objectives JSONB NOT NULL,          -- [{name: 'return', direction: 'max'}, {name: 'variance', direction: 'min'}]
-    constraints JSONB NOT NULL,         -- [{type: 'budget', value: 1.0}, {type: 'long_only'}, ...]
-    parameters JSONB DEFAULT '{}',      -- {lookback: 252, alpha: 0.95, max_k: 30, ...}
-    created_by_id INTEGER REFERENCES auth_user(id),
-    created_at TIMESTAMP DEFAULT NOW()
-);
-
-CREATE TABLE portfolio_optimization_run (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    problem_id UUID REFERENCES portfolio_problem(id),
-    experiment_id UUID REFERENCES experiments_experiment(id),  -- link to algorithm run
-    algorithm_run_id UUID REFERENCES experiments_algorithmrun(id),
-    optimization_date DATE NOT NULL,     -- "as of" date for the optimization
-    status VARCHAR(30) DEFAULT 'pending',
-    pareto_solutions JSONB,             -- [{weights: {AAPL: 0.1, ...}, metrics: {return: 0.12, ...}}]
-    selected_solution_idx INTEGER,       -- user-selected solution from Pareto front
-    created_at TIMESTAMP DEFAULT NOW(),
-    completed_at TIMESTAMP
-);
-
-CREATE TABLE portfolio_holding (
-    id BIGSERIAL PRIMARY KEY,
-    run_id UUID REFERENCES portfolio_optimization_run(id),
-    ticker VARCHAR(20) NOT NULL,
-    weight DECIMAL(10,6) NOT NULL,
-    solution_idx INTEGER NOT NULL,  -- which Pareto solution this belongs to
-    metrics JSONB DEFAULT '{}'     -- {expected_return, contribution_to_risk, ...}
-);
-
-CREATE TABLE portfolio_backtest_result (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    run_id UUID REFERENCES portfolio_optimization_run(id),
-    solution_idx INTEGER NOT NULL,
-    start_date DATE NOT NULL,
-    end_date DATE NOT NULL,
-    rebalance_frequency VARCHAR(20),
-    -- Performance metrics
-    total_return DECIMAL(12,6),
-    annualized_return DECIMAL(12,6),
-    annualized_volatility DECIMAL(12,6),
-    sharpe_ratio DECIMAL(10,4),
-    sortino_ratio DECIMAL(10,4),
-    max_drawdown DECIMAL(10,4),
-    calmar_ratio DECIMAL(10,4),
-    cvar_95 DECIMAL(10,4),
-    -- Time series
-    nav_series JSONB,              -- [{date, nav, drawdown}, ...]
-    monthly_returns JSONB,         -- [{year, month, return}, ...]
-    factor_attribution JSONB,      -- [{factor, contribution}, ...]
-    created_at TIMESTAMP DEFAULT NOW()
-);
-
--- ============================================
--- ALGORITHM ANALYTICS TABLES
--- ============================================
-
-CREATE TABLE analytics_performance_profile (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    experiment_id UUID REFERENCES experiments_experiment(id),
-    metric_name VARCHAR(50),
-    profile_data JSONB NOT NULL,   -- {algorithms: [], tau_values: [], rho_values: {alg: []}}
-    created_at TIMESTAMP DEFAULT NOW()
-);
-
-CREATE TABLE analytics_eaf_result (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    algorithm_run_ids UUID[] NOT NULL,
-    attainment_levels INTEGER[] DEFAULT '{10, 25, 50, 75, 90}',
-    eaf_data JSONB NOT NULL,        -- {level: [{f1, f2}, ...]}
-    created_at TIMESTAMP DEFAULT NOW()
-);
-
-CREATE TABLE analytics_friedman_ranking (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    experiment_ids UUID[] NOT NULL,
-    metric_name VARCHAR(50) NOT NULL,
-    rankings JSONB NOT NULL,        -- {algorithm: {rank, avg_rank, p_value}}
-    friedman_statistic DECIMAL(10,4),
-    p_value DECIMAL(10,6),
-    post_hoc_results JSONB,         -- Holm-corrected pairwise comparisons
-    created_at TIMESTAMP DEFAULT NOW()
-);
-
--- ============================================
--- USER & NOTIFICATION TABLES
--- ============================================
-
-CREATE TABLE user_profile (
+-- Experiments
+CREATE TABLE experiments_experiment (
     id SERIAL PRIMARY KEY,
-    user_id INTEGER UNIQUE REFERENCES auth_user(id),
-    bio TEXT,
-    organization VARCHAR(255),
-    website VARCHAR(255),
-    preferences JSONB DEFAULT '{}'
+    name VARCHAR(200) NOT NULL,
+    description TEXT DEFAULT '',
+    problem_name VARCHAR(100) NOT NULL,
+    problem_config JSONB DEFAULT '{}',
+    status VARCHAR(20) DEFAULT 'created',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE user_api_key (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id INTEGER REFERENCES auth_user(id),
-    name VARCHAR(100) NOT NULL,
-    key_hash VARCHAR(64) UNIQUE NOT NULL,
-    prefix VARCHAR(10) NOT NULL,   -- first 8 chars for display
-    permissions JSONB DEFAULT '{"read": true, "write": false}',
-    last_used_at TIMESTAMP,
-    expires_at TIMESTAMP,
-    is_active BOOLEAN DEFAULT true,
-    created_at TIMESTAMP DEFAULT NOW()
+-- Algorithm Runs
+CREATE TABLE experiments_algorithmrun (
+    id SERIAL PRIMARY KEY,
+    experiment_id INT REFERENCES experiments_experiment(id) ON DELETE CASCADE,
+    algorithm_name VARCHAR(100) NOT NULL,
+    config JSONB DEFAULT '{}',
+    status VARCHAR(20) DEFAULT 'pending',
+    celery_task_id VARCHAR(255),
+    final_hypervolume FLOAT,
+    final_igd FLOAT,
+    final_gd FLOAT,
+    final_spread FLOAT,
+    final_n_pareto INT,
+    final_pareto_front JSONB,
+    final_population JSONB,
+    started_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
+    error_message TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    INDEX idx_run_experiment (experiment_id),
+    INDEX idx_run_status (status)
 );
 
-CREATE TABLE notification_rule (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id INTEGER REFERENCES auth_user(id),
-    name VARCHAR(100),
-    condition_type VARCHAR(50),    -- 'run_completed', 'hv_threshold', 'error'
-    condition_params JSONB,
-    is_active BOOLEAN DEFAULT true
+-- Generations (per-generation snapshots)
+CREATE TABLE experiments_generation (
+    id SERIAL PRIMARY KEY,
+    run_id INT REFERENCES experiments_algorithmrun(id) ON DELETE CASCADE,
+    generation_number INT NOT NULL,
+    hypervolume FLOAT,
+    igd FLOAT,
+    gd FLOAT,
+    spread FLOAT,
+    spacing FLOAT,
+    n_pareto INT,
+    n_feasible INT,
+    avg_violation FLOAT,
+    pca_explained_variance JSONB,  -- [0.45, 0.22, 0.15, ...]
+    pca_n_components INT,
+    pareto_front JSONB,            -- Only stored every N gens
+    population_sample JSONB,       -- Only stored every N gens
+    timestamp TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (run_id, generation_number),
+    INDEX idx_gen_run (run_id),
+    INDEX idx_gen_run_num (run_id, generation_number)
+);
+
+-- Comparison Reports
+CREATE TABLE experiments_comparisonreport (
+    id SERIAL PRIMARY KEY,
+    experiment_id INT REFERENCES experiments_experiment(id) ON DELETE CASCADE,
+    name VARCHAR(200) DEFAULT 'Comparison',
+    report_data JSONB,  -- {metric: {algo_a vs algo_b: {stat, pvalue, winner}}}
+    created_at TIMESTAMPTZ DEFAULT NOW()
 );
 ```
 
----
+### Market Data Tables
 
-## 8. Frontend Feature Plan
+```sql
+CREATE TABLE market_data_marketasset (
+    id SERIAL PRIMARY KEY,
+    ticker VARCHAR(20) UNIQUE NOT NULL,
+    name VARCHAR(200),
+    sector VARCHAR(100),
+    industry VARCHAR(200),
+    market_cap BIGINT,
+    country VARCHAR(50) DEFAULT 'US',
+    is_active BOOL DEFAULT TRUE,
+    last_synced_at TIMESTAMPTZ
+);
 
-### Pages & Components
+CREATE TABLE market_data_marketpricehistory (
+    id SERIAL PRIMARY KEY,
+    asset_id INT REFERENCES market_data_marketasset(id) ON DELETE CASCADE,
+    date DATE NOT NULL,
+    open FLOAT, high FLOAT, low FLOAT, close FLOAT, volume BIGINT,
+    daily_return FLOAT,
+    UNIQUE (asset_id, date),
+    INDEX idx_price_asset_date (asset_id, date DESC)
+);
 
-#### 1. Dashboard (Enhanced)
-- Live activity feed (WebSocket)
-- Algorithm leaderboard across all experiments
-- Recent experiments timeline
-- Quick-start buttons (popular problem presets)
-- System health monitor (Celery workers, queue depth)
+CREATE TABLE market_data_marketuniverse (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(200) UNIQUE NOT NULL,
+    description TEXT DEFAULT '',
+    assets_m2m ...,  -- ManyToMany to MarketAsset
+    lookback_days INT DEFAULT 252,
+    rebalance_frequency VARCHAR(20) DEFAULT 'monthly',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
 
-#### 2. Algorithm Lab
-- Side-by-side comparison of any algorithms
-- Parameter space exploration (grid search)
-- Live race mode — run all algorithms simultaneously on same problem
-- Algorithm animation — replay convergence step by step
-- PCA evolution visualization — watch eigenvectors change
-
-#### 3. Benchmark Problems
-- Interactive problem browser with mathematical definition
-- True Pareto front visualizer (2D/3D)
-- Constraint surface visualizer
-- Problem difficulty analysis (landscape plots)
-- Evaluate custom solutions interactively
-
-#### 4. Portfolio Optimizer (NEW)
-- Stock universe builder (search/add stocks)
-- Constraint configuration panel (all constraint types)
-- Objective selector (mix and match)
-- Launch optimization → watch Pareto front grow in real-time
-- Interactive efficient frontier (hover to see portfolio details)
-- Click any Pareto point → show portfolio breakdown (pie chart)
-- Compare portfolios side-by-side
-- Backtest selected portfolio
-
-#### 5. Market Data (NEW)
-- Stock search and data browser
-- Correlation matrix heatmap
-- Return distribution plots (histogram, Q-Q plot)
-- PCA factor visualization (how many factors explain variance?)
-- Rolling correlation explorer
-- Sector exposure analysis
-
-#### 6. Portfolio Analytics (NEW)
-- Backtest performance dashboard
-- Equity curve (NAV over time)
-- Drawdown chart
-- Monthly returns calendar heatmap
-- Factor attribution waterfall chart
-- Rolling Sharpe ratio
-- Risk decomposition (pie chart by risk factor)
-
-#### 7. Statistical Analysis (NEW)
-- Performance profile plots (Dolan-More)
-- Empirical Attainment Function (EAF) plots
-- Friedman ranking tables with Holm correction
-- Convergence comparison (all algorithms on one plot)
-- Export to LaTeX/Excel/PDF
-
-#### 8. Algorithm Comparison (Enhanced)
-- Multi-algorithm radar chart (existing)
-- Add: Box plots for metric distributions across runs
-- Add: Convergence speed comparison (generations to X% of final HV)
-- Add: Statistical significance matrix heatmap
-- Add: Best-worst-median run selection
-
-### 3D Visualization Plan (Three.js / Plotly)
-- 3D Pareto front for 3-objective problems
-- Rotate, zoom, select points interactively
-- Color by crowding distance, feasibility, or any metric
-- Animate the front evolving across generations
-- Project onto any 2-objective subspace
-
-### UI/UX Design System
-
-#### Colors
-- Primary: `#6366f1` (Indigo) — main actions
-- Secondary: `#8b5cf6` (Violet) — secondary actions
-- Accent: `#06b6d4` (Cyan) — data highlights
-- Success: `#10b981` (Emerald) — completed, feasible
-- Warning: `#f59e0b` (Amber) — running, partial
-- Danger: `#ef4444` (Red) — failed, infeasible
-- Background: `#0f0f23` (Dark navy) — main background
-- Surface: `#1a1a2e` (Dark blue-gray) — card backgrounds
-- Border: `#2d2d44` — subtle borders
-
-#### Typography
-- Display: `Inter` (headings)
-- Monospace: `JetBrains Mono` (code, metrics, data tables)
-
-#### Layout
-- Fixed sidebar (collapsible)
-- Sticky header with live status indicator
-- Responsive grid for cards
-- Resizable split panels for comparison views
-- Full-screen mode for visualizations
-
-#### Charts (Recharts + Plotly)
-- Recharts: 2D line/scatter/bar/radar (existing)
-- Add Plotly.js: 3D scatter, surface plots, animated scatter
-- D3.js: Custom Pareto front brush selection, chord diagrams for correlation
+CREATE TABLE market_data_marketcovariancematrix (
+    id SERIAL PRIMARY KEY,
+    universe_id INT REFERENCES market_data_marketuniverse(id),
+    method VARCHAR(20) DEFAULT 'sample',
+    matrix_data JSONB,     -- {tickers: [...], matrix: [[...]]}
+    pca_components JSONB,  -- {explained_variance_ratio: [...], components: [[...]]}
+    computed_at TIMESTAMPTZ DEFAULT NOW(),
+    INDEX idx_cov_universe_date (universe_id, computed_at DESC)
+);
+```
 
 ---
 
 ## 9. Algorithm Implementation Roadmap
 
-### Algorithm Parameter Standardization
+### Phase 1: Fix Existing Algorithms (IMMEDIATE)
 
-All algorithms expose these standard parameters:
+| Algorithm | File | Action |
+|-----------|------|--------|
+| JADE | `algorithms/core/jade.py` | Complete DE/current-to-pbest/1 + adaptive F/CR + archive |
+| SPEA2 | `algorithms/core/spea2.py` | Add `_variation()` (SBX + poly mutation) + `_mating_selection()` |
+| MODE | `algorithms/core/pca_de.py` | Extract as standalone class (already present, verify) |
+
+### Phase 2: Add New Baselines (NEXT)
+
+| Algorithm | Priority | Description |
+|-----------|----------|-------------|
+| GDE3 | HIGH | Generalized DE — multiobjective with constraints |
+| MOEA/D standalone | HIGH | Separate from HECO-PDE, all 3 aggregations |
+| SMS-EMOA | MEDIUM | HV contribution-based selection |
+| IBEA | MEDIUM | ε-indicator + HV indicator variants |
+
+### Phase 3: Advanced Algorithms
+
+| Algorithm | Priority | Description |
+|-----------|----------|-------------|
+| RVEA | MEDIUM | Reference vector guided, good for many-objective |
+| AGE-MOEA | LOW | Adaptive geometry estimation |
+| HECO-PDE variants | HIGH | Different epsilon schedules, PCA blending factors |
+
+### Parameter Defaults
+
 ```python
-{
-    "pop_size": int,          # Population size
-    "max_gen": int,           # Max generations
-    "seed": int,              # Random seed for reproducibility
-    "n_runs": int,            # Independent runs for statistics
-    # Algorithm-specific below...
+DEFAULT_PARAMS = {
+    'PMODE':    {'pop_size': 100, 'max_gen': 200, 'F': 0.5, 'CR': 0.9,
+                 'pca_interval': 5, 'pca_components': 5},
+    'HECO-PDE': {'pop_size': 100, 'max_gen': 200, 'F': 0.5, 'CR': 0.9,
+                 'pca_interval': 5, 'n_neighbors': 20, 'archive_size': 100,
+                 'epsilon_0': 0.1},
+    'NSGA-II':  {'pop_size': 100, 'max_gen': 200,
+                 'eta_c': 20, 'eta_m': 20},
+    'SPEA2':    {'pop_size': 100, 'max_gen': 200, 'archive_size': 100},
+    'JADE':     {'pop_size': 100, 'max_gen': 200,
+                 'mu_F': 0.5, 'mu_CR': 0.5, 'p': 0.05, 'c': 0.1},
+    'MODE':     {'pop_size': 100, 'max_gen': 200, 'F': 0.5, 'CR': 0.9},
 }
-```
-
-### PMODE Extended Configurations
-```python
-{
-    "F": float,               # DE scale factor (0.1-1.0)
-    "CR": float,              # Crossover rate (0-1)
-    "mutation_strategy": str, # rand/1, best/1, current-to-best/1, etc.
-    "pca_interval": int,      # PCA refit every k generations
-    "pca_components": int,    # Number of PCs to use (0=auto)
-    "pca_blend": float,       # α: 0=pure PCA, 1=pure standard
-    "pca_type": str,          # linear, kernel, incremental
-    "kernel": str,            # RBF, poly (for kernel PCA)
-    "initialization": str,    # latin_hypercube, random, opposition
-    "constraint_method": str, # cdp, epsilon, stochastic_ranking, penalty
-}
-```
-
-### HECO-PDE Extended Configurations
-```python
-{
-    "n_weight_vectors": int,  # N (= pop size for decomposition)
-    "n_neighbors": int,       # T nearest weight vectors
-    "scalarization": str,     # tchebycheff, pbi, weighted_sum
-    "pbi_theta": float,       # PBI penalty parameter
-    "archive_size": int,      # External archive capacity
-    "epsilon_0": float,       # Initial constraint threshold
-    "epsilon_schedule": str,  # linear, exponential, polynomial
-    "tau": float,             # ε tightening speed exponent
-    "delta": float,           # Probability of global vs neighborhood DE
-}
-```
-
-### New Algorithm Implementations
-
-#### SPEA2
-```python
-class SPEA2(BaseOptimizer):
-    """Strength Pareto Evolutionary Algorithm 2"""
-    def _fitness_assignment(self):
-        # Strength: number of solutions it dominates
-        # Fitness: own strength + sum of strengths of dominators
-        # + k-th nearest neighbor density estimate
-    def _archive_truncation(self):
-        # Remove solution with smallest kNN distance until archive_size
-```
-
-#### IBEA (Hypervolume-based)
-```python
-class IBEA(BaseOptimizer):
-    """Indicator-Based Evolutionary Algorithm"""
-    def _hypervolume_indicator(self, i, j):
-        # I_hv(i, j) = HV(A ∪ {j}) - HV(A)  for binary indicator
-    def _fitness(self, i):
-        return sum(-exp(-I(j,i)/κ) for j in population if j != i)
-    def _selection(self):
-        # Remove individual with minimum fitness (most dominated)
-```
-
-#### JADE
-```python
-class JADE(BaseOptimizer):
-    """Adaptive DE with Cauchy F and Normal CR"""
-    def _adapt_parameters(self):
-        # F ~ Cauchy(μF, 0.1), clip to (0, 1]
-        # CR ~ Normal(μCR, 0.1), clip to [0, 1]
-    def _update_memory(self, successful_F, successful_CR):
-        # μF = (1-c)*μF + c*mean_L(S_F)  (Lehmer mean)
-        # μCR = (1-c)*μCR + c*mean(S_CR)
 ```
 
 ---
 
 ## 10. Stock Market & Portfolio Optimization Module
 
-### Data Pipeline Implementation
+### 10.1 Data Pipeline
 
-#### Step 1: Universe Builder
-```python
-class MarketUniverse:
-    def __init__(self, tickers: List[str], lookback_days: int = 252):
-        self.tickers = tickers
-        self.prices = self._fetch_prices()        # yfinance
-        self.returns = self._compute_returns()     # log returns
-        self.cov_matrix = self._estimate_covariance()  # shrinkage estimator
-        self.expected_returns = self._estimate_returns()  # multiple methods
-        self.pca = self._fit_pca()                # factor structure
-
-    def _estimate_covariance(self):
-        # Ledoit-Wolf shrinkage for better conditioning
-        from sklearn.covariance import LedoitWolf
-        return LedoitWolf().fit(self.returns).covariance_
-
-    def _estimate_returns(self, method='historical'):
-        if method == 'historical':
-            return self.returns.mean() * 252
-        elif method == 'black_litterman':
-            return self._black_litterman_returns()
-        elif method == 'factor':
-            return self._factor_model_returns()
+```
+yfinance API
+  ↓ fetch OHLCV + dividends (500 trading days)
+MarketAsset + MarketPriceHistory
+  ↓ compute daily_return = (close_t / close_{t-1}) - 1
+MarketUniverse (group assets)
+  ↓ compute covariance matrix (sample / Ledoit-Wolf / factor)
+MarketCovarianceMatrix
+  ↓ PCA decomposition → explained_variance, principal components
+MarketFactorData (Fama-French factors: MKT, SMB, HML, MOM)
 ```
 
-#### Step 2: Portfolio Problem Class
+### 10.2 Portfolio Problem Definition
+
 ```python
-class PortfolioOptimizationProblem(BaseProblem):
+class PortfolioOptimizationProblem(Problem):
     """
-    Multi-objective portfolio optimization.
+    Variables: w ∈ R^n  (portfolio weights, one per asset)
     
-    Variables: n_assets portfolio weights, Σwᵢ = 1
-    Objectives: configurable (return, variance, CVaR, ESG, turnover)
-    Constraints: budget, long-only, position limits, sector limits, cardinality
+    Objectives (configurable):
+      f₁(w) = -E[R] = -wᵀμ           (minimize negative return = maximize return)
+      f₂(w) = wᵀΣw                   (minimize portfolio variance)
+      f₃(w) = CVaR(w, α=0.05)        (minimize conditional value-at-risk)
+      f₄(w) = ESG_score(w)           (maximize ESG score — if data available)
+    
+    Constraints:
+      g₁: Σwᵢ = 1                    (budget constraint — equality)
+      g₂: wᵢ ≥ 0  ∀i                (long-only — inequality)
+      g₃: Σ I(wᵢ > 0) ≤ K           (cardinality — at most K holdings)
+      g₄: wᵢ ≤ w_max  ∀i            (position size limit)
     """
-    def __init__(self, universe: MarketUniverse, objectives, constraints, params):
-        n = len(universe.tickers)
-        super().__init__(
-            n_variables=n,
-            n_objectives=len(objectives),
-            n_constraints=len(constraints),
-            bounds=[(0.0, 1.0)] * n  # or (-0.3, 0.5) for long/short
-        )
-        self.universe = universe
-        self.objectives = objectives
-        self.constraints_config = constraints
-
-    def evaluate(self, x: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-        # Project onto simplex: normalize weights
-        w = np.maximum(x, 0)
-        w = w / w.sum()
-
-        objs = []
-        for obj in self.objectives:
-            if obj['name'] == 'return':
-                objs.append(-w @ self.universe.expected_returns)  # minimize negative
-            elif obj['name'] == 'variance':
-                objs.append(w @ self.universe.cov_matrix @ w)
-            elif obj['name'] == 'cvar':
-                objs.append(self._compute_cvar(w, alpha=obj.get('alpha', 0.05)))
-            elif obj['name'] == 'esg':
-                objs.append(-w @ self.universe.esg_scores)
-            elif obj['name'] == 'turnover':
-                objs.append(np.sum(np.abs(w - self.prev_weights)))
-
-        constrs = []
-        for c in self.constraints_config:
-            if c['type'] == 'budget':
-                constrs.append(abs(w.sum() - 1.0))  # should be 0
-            elif c['type'] == 'max_weight':
-                constrs.append(max(0, w.max() - c['value']))
-            elif c['type'] == 'sector':
-                sector_weights = [w[self.universe.sector_idx[s]] for s in c['sectors']]
-                constrs.append(max(0, sum(sector_weights) - c['max']))
-            elif c['type'] == 'cardinality':
-                k = np.sum(w > 1e-4)
-                constrs.append(max(0, k - c['max_k']))
-            elif c['type'] == 'beta':
-                portfolio_beta = w @ self.universe.betas
-                constrs.append(max(0, abs(portfolio_beta - 1.0) - c['tolerance']))
-
-        return np.array(objs), np.array(constrs)
-
-    def _compute_cvar(self, w, alpha=0.05):
-        # Historical CVaR
-        portfolio_returns = self.universe.returns @ w
-        var = np.percentile(portfolio_returns, alpha * 100)
-        return -portfolio_returns[portfolio_returns <= var].mean()
 ```
 
-#### Step 3: Backtest Engine
-```python
-class BacktestEngine:
-    """Walk-forward backtest with portfolio rebalancing"""
-    def __init__(self, universe, weights, rebalance='monthly', start_date=None, end_date=None):
-        pass
+### 10.3 Pareto Front Interpretation
 
-    def run(self) -> BacktestResult:
-        nav = 1.0
-        holdings = np.zeros(len(self.universe.tickers))
-        results = []
+The portfolio optimization Pareto front (return vs. variance) corresponds to the **efficient frontier** from Modern Portfolio Theory:
+- **Leftmost point**: Minimum variance portfolio
+- **Rightmost point**: Maximum return portfolio  
+- **Each point on the front**: An optimal risk-return tradeoff
+- **HECO-PDE advantage**: Can handle cardinality constraint (K holdings limit) which is NP-hard for classical optimizers
 
-        for period_start, period_end in self._rebalance_periods():
-            # Rebalance: apply weights, compute transaction costs
-            target = self.weights
-            turnover = np.sum(np.abs(target - holdings))
-            transaction_cost = turnover * self.cost_bps / 10000
+### 10.4 Supported Universes (pre-seeded)
 
-            # Compute period return
-            period_returns = self.universe.get_returns(period_start, period_end)
-            portfolio_return = (holdings * period_returns).sum()
-            nav *= (1 + portfolio_return - transaction_cost)
-
-            results.append({'date': period_end, 'nav': nav, 'return': portfolio_return})
-            holdings = target
-
-        return BacktestResult(results)
-```
-
-### Frontend Portfolio Pages
-
-#### Portfolio Universe Builder
-```
-[Search stocks] → [Add to universe] → [Set lookback period]
-        ↓
-[Correlation matrix heatmap]  [PCA factor chart]
-        ↓
-[Return distribution histograms]  [Rolling volatility]
-        ↓
-[Save universe] → [Create optimization problem]
-```
-
-#### Portfolio Optimization Setup
-```
-Step 1: Select Universe
-Step 2: Choose Objectives
-  ☑ Maximize Return (Expected Annual)
-  ☑ Minimize Variance (Portfolio Risk)
-  ☐ Minimize CVaR (95%)
-  ☐ Maximize ESG Score
-  ☐ Minimize Turnover
-Step 3: Set Constraints
-  Budget:     Σwᵢ = 1.0          [required]
-  Long-only:  wᵢ ≥ 0              [toggle]
-  Max weight: wᵢ ≤ [20]%          [slider]
-  Cardinality: |{i: wᵢ>0}| ≤ [30] [slider]
-  Sector limit: Tech ≤ [35]%       [per sector]
-Step 4: Algorithm Settings
-  Algorithm: [HECO-PDE ▼]
-  Population: [100]   Generations: [500]
-  [Launch Optimization]
-```
-
-#### Efficient Frontier View
-```
-[Interactive scatter plot: x=Risk, y=Return]
-  - Each point = one Pareto solution
-  - Hover: show portfolio composition
-  - Click: pin portfolio → show details panel
-  - Brush select: compare multiple portfolios
-  - Overlay: analytical MV frontier (benchmark)
-  - Color by: Sharpe ratio / CVaR / ESG / # assets
-
-[Selected Portfolio Panel]
-  Asset allocation pie chart
-  Sector breakdown bar chart
-  Factor exposure radar chart
-  Key metrics: Sharpe, Max DD, CVaR, Turnover
-  [Backtest this portfolio] button
-```
+| Universe | Assets | Description |
+|----------|--------|-------------|
+| S&P 500 Core | 50 | Large-cap US equities (core sectors) |
+| Tech Giants | 20 | FAANG + semiconductor + cloud |
+| ESG Leaders | 30 | High ESG-rated equities |
+| Sector ETFs | 11 | One ETF per GICS sector |
+| Global Markets | 25 | US + Europe + Asia ADRs |
 
 ---
 
 ## 11. Phase-by-Phase Build Plan
 
-### Phase 1 (Current → Week 2): Foundation Fixes
-- Fix any existing bugs in PMODE/HECO-PDE
-- Add 3D Pareto front visualization (Plotly.js)
-- Add animation/replay mode for convergence
-- Complete CEC2017 constrained problems
-- Add IGD+ metric
-- Performance profile plots
+### Phase 1: Stabilization (Current — Fix Critical Bugs)
 
-### Phase 2 (Week 2-4): Algorithm Library
-- Implement SPEA2, IBEA, SMS-EMOA
-- Implement JADE, SHADE, L-SHADE, CoBiDE
-- Implement MO-CMA-ES
-- All 7 DE mutation strategies
-- All 5 constraint handling methods
-- Friedman ranking with Holm correction
-- EAF computation and plotting
+**Duration:** 1–2 days
 
-### Phase 3 (Week 4-6): Market Data Module
-- Django `market_data` app
-- yfinance data fetcher + Celery task for daily updates
-- Returns, covariance, PCA factor computation
-- Market data API endpoints
-- Frontend: Stock search, universe builder
-- Frontend: Correlation matrix, PCA factor charts
+1. Fix `portfolio/views.py` n_runs bug
+2. Complete JADE algorithm implementation
+3. Complete SPEA2 variation operators
+4. Fix ExperimentDetail ETA calculation on reload
+5. Add error handling for incomplete WebSocket connections
+6. Fix fetchUniverses missing rejected case in marketSlice
+7. Add database indexes to Generation model
 
-### Phase 4 (Week 6-8): Portfolio Optimization
-- Django `portfolio` app
-- All portfolio problem types (MV, CVaR, ESG, cardinality, multi-period)
-- Integration with existing algorithm runner
-- Backtest engine
-- Portfolio API endpoints
-- Frontend: Portfolio setup wizard
-- Frontend: Efficient frontier interactive chart
-- Frontend: Portfolio analytics dashboard
+**Deliverable:** App runs without errors end-to-end. All 6 algorithms functional.
 
-### Phase 5 (Week 8-10): Advanced Features
-- 4D Pareto front visualization (color as 4th dimension)
-- Algorithm tournament mode
-- Parallel algorithm race
-- PCA evolution animation
-- LaTeX/Excel export
-- Walk-forward optimization
-- Factor attribution analysis
+### Phase 2: Core UX Polish (Next)
 
-### Phase 6 (Week 10-12): Polish & Production
-- User authentication
-- API keys
-- Notification system
-- Performance optimization (query caching, DB indexes)
-- Production deployment config (Docker, Nginx, Gunicorn)
-- Documentation and tutorial mode
+**Duration:** 2–3 days
+
+1. Loading skeletons for all data-heavy pages
+2. Empty state components for lists
+3. Progress bar improvements
+4. Toast notifications for all async operations
+5. Add convergence chart tab to ExperimentDetail
+6. Add comparison table for multiple runs
+7. Algorithm badges (experimental/stable)
+8. CSS design token standardization
+
+**Deliverable:** Polished UI that feels responsive and complete.
+
+### Phase 3: New Benchmark Features
+
+**Duration:** 3–5 days
+
+1. One-click benchmark suites (ZDT suite, DTLZ suite, CEC2017)
+2. Parameter sensitivity heatmaps
+3. IGD+ metric implementation
+4. Performance profile plots (complementary CDF of performance ratios)
+5. Experiment export (JSON/CSV download)
+6. Run duplication endpoint + UI
+
+**Deliverable:** Full benchmarking capability matching research paper quality.
+
+### Phase 4: Portfolio & Market Integration
+
+**Duration:** 3–5 days
+
+1. Fix portfolio optimize endpoint
+2. Complete Pareto-to-holdings mapping
+3. Portfolio backtest implementation
+4. Factor attribution computation
+5. Efficient frontier visualization on portfolio Pareto front
+6. Market data sync UI improvements (progress indicator)
+
+**Deliverable:** Working portfolio optimization with live market data.
+
+### Phase 5: Advanced Research Features
+
+**Duration:** 1–2 weeks
+
+1. Many-objective extension (DTLZ with 5–15 objectives)
+2. Kernel PCA mutation variant
+3. Surrogate-assisted PMODE (Gaussian Process metamodel)
+4. Black-Litterman prior integration
+5. Real hyperspectral datasets (Indian Pines, Pavia University)
+6. Statistical significance dashboard (Friedman test + performance profiles)
+
+**Deliverable:** Research-grade platform suitable for paper submission.
 
 ---
 
 ## 12. UI/UX Design System
 
-### Component Library
+### 12.1 Color Palette
 
-#### Cards
-```css
-.card {
-    background: #1a1a2e;
-    border: 1px solid #2d2d44;
-    border-radius: 12px;
-    padding: 24px;
-    box-shadow: 0 4px 24px rgba(0,0,0,0.3);
-}
-.card-header {
-    display: flex;
-    align-items: center;
-    margin-bottom: 16px;
-    font-family: 'JetBrains Mono', monospace;
-    color: #94a3b8;
-    font-size: 11px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-}
+```
+Background layers:
+  --bg-deep:   #080b12   (deepest — main background)
+  --bg:        #0f1117   (base page background)
+  --bg-card:   #1a1d27   (card surfaces)
+  --bg-hover:  #22263a   (hover state)
+  --bg-active: #2a2e42   (active/selected state)
+
+Borders:
+  --border:    #2a2e3f   (standard borders)
+  --border-sub:#1e2130   (subtle inner borders)
+  --border-hi: #3d4260   (highlighted borders)
+
+Text:
+  --text:      #e2e8f0   (primary — high contrast)
+  --text-2:    #94a3b8   (secondary — labels)
+  --text-3:    #64748b   (tertiary — placeholders)
+  --text-inv:  #0f1117   (inverted — on accent)
+
+Accent (Indigo — research/science feel):
+  --accent:    #6366f1
+  --accent-2:  #818cf8
+  --accent-dim:#3730a3
+
+Status colors:
+  --success:   #22c55e
+  --warning:   #f59e0b
+  --error:     #ef4444
+  --info:      #3b82f6
+  --running:   #a78bfa  (purple for running — distinct from success)
 ```
 
-#### Live Metrics Display
-- Animated number transitions (framer-motion spring)
-- Sparklines for trending metrics
-- Color-coded badges: green (improving), red (degrading)
-- Pulse animation for running state
+### 12.2 Typography
 
-#### Algorithm Race Mode
-- Split screen: all algorithms running simultaneously
-- Real-time Pareto fronts updating in parallel panels
-- Winner announcement with confetti on completion
-- Final ranking table with statistical significance
-
-#### Dark Theme Data Tables
-- Zebra striping with `#1e1e35` / `#1a1a2e`
-- Sticky headers
-- Sortable columns with animated sort indicators
-- Inline sparklines for trend data
-- Export button (CSV, Excel, JSON)
-
-### Keyboard Shortcuts
 ```
-Ctrl+N       New experiment
-Ctrl+R       Run selected algorithm
-Ctrl+Enter   Launch optimization
-Space        Play/pause animation
-←/→          Step through generations
-F            Toggle fullscreen visualization
-C            Toggle comparison mode
-Esc          Close modal / cancel
+Font stack:
+  Body/UI:    Inter, system-ui, -apple-system, sans-serif
+  Code/Data:  JetBrains Mono, Fira Code, Consolas, monospace
+  Chart:      Inter (small sizes)
+
+Scale:
+  --text-xs:  11px / 1.4  (badges, meta info)
+  --text-sm:  13px / 1.5  (secondary labels)
+  --text-base:14px / 1.6  (body text)
+  --text-lg:  16px / 1.5  (card titles)
+  --text-xl:  20px / 1.4  (page section headers)
+  --text-2xl: 24px / 1.3  (page titles)
+  --text-3xl: 32px / 1.2  (hero text)
+
+Weight:
+  Regular:    400  (body)
+  Medium:     500  (labels, nav)
+  Semibold:   600  (card titles, metric values)
+  Bold:       700  (algorithm names, key numbers)
 ```
 
-### Mobile Responsiveness
-- Dashboard: single-column card stack
-- Charts: horizontal scroll container
-- Tables: column hiding on small screens
-- Sidebar: bottom tab bar on mobile
-- Touch-friendly: larger hit targets, swipe gestures
+### 12.3 Component Patterns
+
+```
+Card:
+  background: var(--bg-card)
+  border: 1px solid var(--border)
+  border-radius: 10px
+  padding: 16px
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4)
+
+Badge (status):
+  border-radius: 6px
+  padding: 2px 8px
+  font-size: 11px
+  font-weight: 600
+  
+  pending:   background:#1e293b, color:#64748b
+  running:   background:#2d1f5e, color:#a78bfa
+  completed: background:#14532d, color:#4ade80
+  failed:    background:#450a0a, color:#f87171
+  cancelled: background:#1c1917, color:#78716c
+
+Button:
+  border-radius: 7px
+  font-weight: 600
+  font-size: 13px
+  transition: all 0.15s
+  
+  primary: background:var(--accent), color:#fff
+  secondary: background:var(--bg-hover), border:1px solid var(--border)
+  ghost: background:transparent, hover:background:var(--bg-hover)
+  danger: background:#7f1d1d, color:#fca5a5
+
+Chart defaults (Plotly):
+  paper_bgcolor: var(--bg-card)
+  plot_bgcolor: rgba(0,0,0,0)
+  font.color: var(--text-2)
+  gridcolor: var(--border)
+  colorway: ['#6366f1','#22c55e','#f59e0b','#3b82f6','#ec4899','#14b8a6']
+```
+
+### 12.4 Layout Grid
+
+```
+Sidebar: 220px (fixed left)
+Main content: remaining width
+Content max-width: 1400px
+Content padding: 24px
+
+Grid layouts:
+  Dashboard stats: 4-col grid (1-col mobile, 2-col tablet)
+  Run cards: 2-col grid (1-col mobile)
+  Chart 2-col: 6+6 on ≥1024px, 12 on <1024px
+  Algorithm cards: 3-col (1/2/3 at mobile/tablet/desktop)
+```
+
+### 12.5 Chart Configuration Standards
+
+```javascript
+// Plotly dark theme config
+const PLOTLY_CONFIG = {
+  responsive: true,
+  displayModeBar: false,
+};
+
+const PLOTLY_LAYOUT = {
+  paper_bgcolor: 'transparent',
+  plot_bgcolor: 'transparent',
+  font: { family: 'Inter', color: '#94a3b8', size: 11 },
+  margin: { l: 44, r: 12, t: 28, b: 44 },
+  xaxis: {
+    gridcolor: '#2a2e3f',
+    zerolinecolor: '#2a2e3f',
+    tickfont: { size: 10, color: '#64748b' },
+  },
+  yaxis: {
+    gridcolor: '#2a2e3f',
+    zerolinecolor: '#2a2e3f',
+    tickfont: { size: 10, color: '#64748b' },
+  },
+  colorway: ['#6366f1', '#22c55e', '#f59e0b', '#3b82f6', '#ec4899', '#14b8a6', '#f97316'],
+};
+
+// Recharts theme config
+const RECHARTS_COLORS = ['#6366f1', '#22c55e', '#f59e0b', '#3b82f6', '#ec4899'];
+```
 
 ---
 
-## Summary: What Makes This Project World-Class
+## Appendix A: File Map
 
-1. **Scientific rigor** — implements every algorithm from the paper correctly, with full statistical validation
-2. **Novel extension** — PCA mutation applied to portfolio weight space is genuinely novel research
-3. **Real market data** — connects theory to practice with actual stock market problems
-4. **Best-in-class UI** — real-time streaming, 3D visualization, interactive Pareto exploration
-5. **Comprehensive algorithm library** — 15+ algorithms from 49 papers, all comparable on same benchmark
-6. **Production backend** — Django + PostgreSQL + Redis + Celery, ready for real use
-7. **Full statistical analysis** — Friedman, Wilcoxon, EAF, Performance Profiles — everything a researcher needs
-8. **Financial analytics** — Backtest, factor attribution, CVaR, Sharpe — everything a quant needs
+```
+pca-de-project/
+├── backend/
+│   ├── algorithms/
+│   │   ├── core/
+│   │   │   ├── base.py          Individual, BaseOptimizer, AlgorithmConfig, GenerationSnapshot
+│   │   │   ├── pca_de.py        PMODE, HECO-PDE, MODE, PCAProjector
+│   │   │   ├── nsga2.py         NSGA2 (SBX + poly mutation)
+│   │   │   ├── spea2.py         SPEA2 (INCOMPLETE — need _variation, _mating_selection)
+│   │   │   ├── jade.py          JADE (INCOMPLETE — need adaptive F/CR, archive)
+│   │   │   └── metrics.py       HV (2D/3D/MC), IGD, GD, Spread, Spacing, C-metric, Wilcoxon
+│   │   ├── tasks.py             run_algorithm_task (Celery) — main execution loop
+│   │   ├── views.py             Algorithm list/detail API
+│   │   └── urls.py
+│   ├── experiments/
+│   │   ├── models.py            Experiment, AlgorithmRun, Generation, ComparisonReport
+│   │   ├── serializers.py       DRF serializers for all models
+│   │   ├── views.py             ExperimentViewSet, AlgorithmRunViewSet (CRUD + custom actions)
+│   │   └── urls.py
+│   ├── problems/
+│   │   ├── benchmark/
+│   │   │   ├── __init__.py      ALL_PROBLEMS registry, get_problem() factory
+│   │   │   ├── zdt.py           ZDT1-6
+│   │   │   ├── dtlz.py          DTLZ1-7
+│   │   │   ├── cec2017.py       CEC2017 CMOP suite
+│   │   │   └── engineering.py   WeldedBeam, PressureVessel, SpeedReducer, etc.
+│   │   ├── views.py             Problem list/detail/evaluate API
+│   │   └── urls.py
+│   ├── market_data/
+│   │   ├── models.py            MarketAsset, MarketPriceHistory, MarketUniverse, MarketCovarianceMatrix
+│   │   ├── tasks.py             sync_market_data_task, process_universe_analytics_task
+│   │   ├── views.py             MarketAssetViewSet, MarketUniverseViewSet
+│   │   └── urls.py
+│   ├── portfolio/
+│   │   ├── models.py            PortfolioProblem, PortfolioOptimizationRun, PortfolioHolding, Backtest
+│   │   ├── views.py             PortfolioProblemViewSet (BUG in optimize action)
+│   │   └── urls.py
+│   ├── hyperspectral/
+│   │   ├── models.py            HyperspectralDataset, BandSelectionRun
+│   │   ├── problem.py           BandSelectionProblem (MOO: minimize bands, maximize accuracy)
+│   │   └── data_loader.py       Synthetic data generator (real datasets: TODO)
+│   ├── consumers/
+│   │   └── simulation.py        SimulationConsumer (WebSocket: connect, update, cancel)
+│   ├── analytics/
+│   │   └── statistics.py        Wilcoxon, Friedman (TODO), performance profiles (TODO)
+│   └── pca_de/
+│       ├── settings.py          Django settings (DB, Redis, Channels, Celery, CORS)
+│       ├── celery.py            Celery app config
+│       ├── asgi.py              ASGI routing (HTTP + WebSocket)
+│       └── urls.py              Root URL patterns
+│
+├── src/
+│   ├── App.js                   Router setup (11 routes)
+│   ├── index.css                Global styles + CSS variables
+│   ├── store/
+│   │   ├── index.js             Redux store setup
+│   │   ├── experimentsSlice.js  Experiment CRUD + status management
+│   │   ├── simulationSlice.js   Live run state (populated by WebSocket)
+│   │   ├── marketSlice.js       Market assets + universes
+│   │   └── portfolioSlice.js    Portfolio problems + optimization results
+│   ├── api/
+│   │   └── client.js            Axios instance + all API helper functions
+│   ├── hooks/
+│   │   └── useWebSocket.js      useSimulationWebSocket — connect, relay, reconnect, cancel
+│   ├── pages/
+│   │   ├── Dashboard.js         Stats overview + recent experiments
+│   │   ├── ExperimentsList.js   Paginated experiment list
+│   │   ├── NewExperiment.js     3-step wizard: problem → algorithms → review
+│   │   ├── ExperimentDetail.js  Live run monitoring (RunCard per algorithm)
+│   │   ├── Problems.js          Problem browser + detail view
+│   │   ├── Algorithms.js        Algorithm info cards
+│   │   ├── Portfolio.js         Portfolio optimization wizard
+│   │   ├── PortfolioAnalytics.js  Backtest + factor attribution
+│   │   ├── MarketData.js        Asset browser + universe manager
+│   │   ├── HyperspectralLab.js  Band selection optimization
+│   │   └── About.js             Project overview + citations
+│   └── components/
+│       ├── Layout/
+│       │   ├── Layout.js        Master layout (sidebar + nav + content)
+│       │   └── Sidebar.js       Navigation menu
+│       ├── Charts/
+│       │   ├── ParetoFrontChart.js   LiveParetoChart (Plotly 2D/3D)
+│       │   ├── ConvergenceChart.js   Multi-line metric convergence (Recharts)
+│       │   ├── PCAChart.js           Scree plot of explained variance
+│       │   ├── PerformanceCharts.js  Cross-run comparison
+│       │   ├── StatisticalCharts.js  Violin/box plots
+│       │   ├── CorrelationHeatmap.js Objective correlation matrix
+│       │   └── ComparisonChart.js    Pairwise algorithm comparison
+│       └── Common/
+│           ├── StatusBadge.js   Colored status indicator
+│           ├── MetricCard.js    Single metric display
+│           └── PageHeader.js    Page title + subtitle + actions
+│
+├── GEMINI.md                    This document
+├── CLAUDE.md                    AI assistant instructions
+├── README.md                    Quick start guide
+├── package.json                 Frontend deps (React 19, Plotly, Recharts, Redux Toolkit)
+└── backend/requirements.txt     Backend deps (Django 4.2, Channels, Celery, NumPy/SciPy)
+```
+
+---
+
+## Appendix B: Priority Action List
+
+### Immediate (today)
+
+- [ ] Fix `portfolio/views.py` — remove `n_runs` assignment
+- [ ] Complete `jade.py` — DE/current-to-pbest/1 + adaptive F/CR
+- [ ] Complete `spea2.py` — add `_variation()` + `_mating_selection()`
+- [ ] Fix `ExperimentDetail.js` ETA bug (use `run.started_at` fallback)
+- [ ] Fix `marketSlice.js` — add `fetchUniverses.rejected` case
+- [ ] Create `docker-compose.yml` and Dockerfiles
+- [ ] Create `backend/.env.example`
+
+### This week
+
+- [ ] Add loading skeletons to ExperimentDetail and ExperimentsList
+- [ ] Add empty states to all list pages
+- [ ] Add convergence analysis tab to ExperimentDetail
+- [ ] Add comparison table for completed runs in same experiment
+- [ ] Add database indexes to Generation model
+- [ ] Add pagination to ExperimentViewSet
+- [ ] Implement IGD+ metric in metrics.py
+- [ ] Add React.memo to LiveParetoChart and PCAChart
+
+### Next week
+
+- [ ] Implement GDE3 algorithm
+- [ ] Implement MOEA/D standalone (3 aggregations)
+- [ ] Add one-click benchmark suite UI
+- [ ] Implement performance profile plots
+- [ ] Fix portfolio backtest factor attribution
+- [ ] Add parameter sensitivity analysis page
+- [ ] Add experiment export endpoint + download UI
+- [ ] Add run duplication endpoint + UI button
+
+### Month
+
+- [ ] Many-objective problems (DTLZ with 5–15 objectives)
+- [ ] WFG and MW benchmark suites
+- [ ] Surrogate-assisted PMODE (GP metamodel)
+- [ ] Real hyperspectral datasets
+- [ ] Black-Litterman portfolio model
+- [ ] Statistical significance dashboard (Friedman test)
 
 ---
 
 *Last updated: 2026-05-03*
-*Project: PCA-DE Multiobjective Optimization for Quantitative Finance*
+*Document version: 2.0 — Complete audit + action plan*
+

@@ -1,5 +1,11 @@
 import React from 'react';
-import Plot from 'react-plotly.js';
+import PlotBase from 'react-plotly.js';
+
+class Plot extends PlotBase {
+  componentWillUnmount() {
+    try { super.componentWillUnmount(); } catch (_) {}
+  }
+}
 
 export function CorrelationHeatmapPlot({ data, tickers }) {
   if (!data || !tickers) return null;

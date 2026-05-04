@@ -46,21 +46,54 @@ class SimulationConsumer(AsyncWebsocketConsumer):
             try:
                 run = AlgorithmRun.objects.get(id=self.run_id)
                 latest_gen = run.generations.order_by('-generation_number').first()
+                latest_pareto_gen = run.generations.filter(
+                    pareto_front__isnull=False
+                ).order_by('-generation_number').first()
+                pareto = (
+                    latest_gen.pareto_front if latest_gen and latest_gen.pareto_front
+                    else latest_pareto_gen.pareto_front if latest_pareto_gen else None
+                )
+                history = list(run.generations.order_by('generation_number').values(
+                    'generation_number', 'hypervolume', 'igd', 'igd_plus', 'gd',
+                    'spread', 'n_pareto', 'n_feasible', 'pareto_front',
+                ))
                 return {
                     'type': 'status',
                     'run_id': str(run.id),
                     'algorithm': run.algorithm_name,
+                    'problem': run.experiment.problem_name,
                     'status': run.status,
                     'max_gen': run.config.get('max_gen', 200),
                     'current_gen': latest_gen.generation_number if latest_gen else 0,
+                    'pareto_front': pareto or [],
                     'metrics': {
                         'hypervolume': latest_gen.hypervolume if latest_gen else None,
                         'igd': latest_gen.igd if latest_gen else None,
+                        'igd_plus': latest_gen.igd_plus if latest_gen else None,
+                        'gd': latest_gen.gd if latest_gen else None,
+                        'spread': latest_gen.spread if latest_gen else None,
                         'n_pareto': latest_gen.n_pareto if latest_gen else None,
+                        'n_feasible': latest_gen.n_feasible if latest_gen else None,
                     } if latest_gen else {},
+                    'history': [
+                        {
+                            'generation': h['generation_number'],
+                            'hypervolume': h['hypervolume'],
+                            'igd': h['igd'],
+                            'igd_plus': h['igd_plus'],
+                            'gd': h['gd'],
+                            'spread': h['spread'],
+                            'n_pareto': h['n_pareto'],
+                            'n_feasible': h['n_feasible'],
+                            'pareto_front': h['pareto_front'],
+                        }
+                        for h in history
+                    ],
                 }
             except AlgorithmRun.DoesNotExist:
                 return {'type': 'error', 'error': 'Run not found'}
+            except Exception as exc:
+                return {'type': 'error', 'error': str(exc)}
 
         data = await get_run_data()
         await self.send(json.dumps(data))

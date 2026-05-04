@@ -6,7 +6,7 @@ class GenerationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Generation
         fields = [
-            'id', 'generation_number', 'hypervolume', 'igd', 'gd', 'spread',
+            'id', 'generation_number', 'hypervolume', 'igd', 'igd_plus', 'gd', 'spread',
             'spacing', 'n_pareto', 'n_feasible', 'avg_violation',
             'pca_explained_variance', 'pca_n_components',
             'pareto_front', 'timestamp',
@@ -14,20 +14,19 @@ class GenerationSerializer(serializers.ModelSerializer):
 
 
 class AlgorithmRunSerializer(serializers.ModelSerializer):
-    generations = GenerationSerializer(many=True, read_only=True)
     duration_seconds = serializers.ReadOnlyField()
 
     class Meta:
         model = AlgorithmRun
         fields = [
             'id', 'experiment', 'algorithm_name', 'config', 'status',
-            'celery_task_id', 'final_hypervolume', 'final_igd', 'final_gd',
+            'celery_task_id', 'final_hypervolume', 'final_igd', 'final_igd_plus', 'final_gd',
             'final_spread', 'final_n_pareto', 'final_pareto_front',
             'final_population', 'started_at', 'completed_at', 'error_message',
-            'created_at', 'duration_seconds', 'generations',
+            'created_at', 'duration_seconds',
         ]
         read_only_fields = [
-            'status', 'celery_task_id', 'final_hypervolume', 'final_igd',
+            'status', 'celery_task_id', 'final_hypervolume', 'final_igd', 'final_igd_plus',
             'final_gd', 'final_spread', 'final_n_pareto', 'final_pareto_front',
             'started_at', 'completed_at', 'error_message',
         ]
@@ -41,8 +40,9 @@ class AlgorithmRunListSerializer(serializers.ModelSerializer):
         model = AlgorithmRun
         fields = [
             'id', 'algorithm_name', 'config', 'status',
-            'final_hypervolume', 'final_igd', 'final_gd', 'final_spread',
-            'final_n_pareto', 'started_at', 'completed_at', 'created_at',
+            'final_hypervolume', 'final_igd', 'final_igd_plus', 'final_gd', 'final_spread',
+            'final_n_pareto', 'final_pareto_front',
+            'started_at', 'completed_at', 'created_at',
             'duration_seconds',
         ]
 
@@ -59,7 +59,7 @@ class ExperimentSerializer(serializers.ModelSerializer):
         ]
 
     def get_run_count(self, obj):
-        return obj.runs.count()
+        return len(obj.runs.all())
 
 
 class ExperimentCreateSerializer(serializers.ModelSerializer):

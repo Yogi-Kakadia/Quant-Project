@@ -97,23 +97,23 @@ class PortfolioOptimizationProblem(Problem):
         # Convention: g(x) <= 0 is feasible
         constrs = []
         
-        # We don't normalize x here because we want to penalize deviations from budget
         budget_sum = np.sum(x)
+        w = x / budget_sum if budget_sum > 0 else x
         
         for c in self.constraints_config:
             ctype = c['type']
             if ctype == 'budget':
-                # sum(w) = 1.0  -> |sum(w) - 1.0| <= tolerance
-                tolerance = c.get('tolerance', 1e-6)
-                constrs.append(abs(budget_sum - 1.0) - tolerance)
+                # Objectives evaluate normalized weights, so any positive vector can
+                # be interpreted as fully invested after normalization.
+                constrs.append(0.0 if budget_sum > 0 else 1.0)
             elif ctype == 'max_weight':
                 # w_i <= max_v  -> w_i - max_v <= 0
                 max_v = c['value']
-                constrs.append(np.max(x) - max_v)
+                constrs.append(np.max(w) - max_v)
             elif ctype == 'cardinality':
                 # count(w_i > 0) <= K -> count - K <= 0
                 max_k = c['value']
-                k = np.sum(x > 1e-4)
+                k = np.sum(w > 1e-4)
                 constrs.append(float(k - max_k))
             else:
                 pass

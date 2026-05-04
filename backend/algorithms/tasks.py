@@ -116,6 +116,7 @@ def run_algorithm_task(self, run_id: str):
                 generation_number=gen,
                 hypervolume=m.get('hypervolume'),
                 igd=m.get('igd'),
+                igd_plus=m.get('igd_plus'),
                 gd=m.get('gd'),
                 spread=m.get('spread'),
                 spacing=m.get('spacing'),
@@ -143,6 +144,7 @@ def run_algorithm_task(self, run_id: str):
         run.completed_at = timezone.now()
         run.final_hypervolume = fm.get('hypervolume')
         run.final_igd = fm.get('igd')
+        run.final_igd_plus = fm.get('igd_plus')
         run.final_gd = fm.get('gd')
         run.final_spread = fm.get('spread')
         run.final_n_pareto = fm.get('n_pareto', 0)

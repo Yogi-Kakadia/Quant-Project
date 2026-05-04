@@ -24,25 +24,99 @@ def compute_hypervolume(pareto_front: np.ndarray,
     2D: exact sweep-line algorithm.
     3D+: Monte Carlo approximation.
     """
+    pareto_front = _as_2d_finite_array(pareto_front)
     if len(pareto_front) == 0:
         return 0.0
     n_obj = pareto_front.shape[1]
 
-    if reference_point is None:
-        reference_point = np.max(pareto_front, axis=0) * 1.1 + 1e-6
+    reference_point = normalize_reference_point(pareto_front, reference_point)
 
-    # Filter dominated solutions and points above reference
-    dominated_mask = np.any(pareto_front >= reference_point, axis=1)
-    pf = pareto_front[~dominated_mask]
+    # Points outside the reference box do not contribute to minimization HV.
+    pf = pareto_front[np.all(pareto_front < reference_point, axis=1)]
     if len(pf) == 0:
         return 0.0
+    pf = filter_nondominated(pf)
 
     if n_obj == 2:
         return _hv_2d(pf, reference_point)
     elif n_obj == 3:
-        return _hv_3d_wfg(pf, reference_point)
+        return _hv_recursive(pf, reference_point)
     else:
         return _hv_monte_carlo(pf, reference_point, n_samples=50000)
+
+
+def _as_2d_finite_array(values: np.ndarray) -> np.ndarray:
+    """Return a finite 2D float array, dropping rows with NaN/inf."""
+    arr = np.asarray(values, dtype=float)
+    if arr.size == 0:
+        return np.empty((0, 0))
+    if arr.ndim == 1:
+        arr = arr.reshape(1, -1)
+    if arr.ndim != 2:
+        return np.empty((0, 0))
+    return arr[np.all(np.isfinite(arr), axis=1)]
+
+
+def infer_reference_point(pareto_front: np.ndarray) -> np.ndarray:
+    """Infer a conservative nadir reference point for minimization metrics."""
+    pf = _as_2d_finite_array(pareto_front)
+    if len(pf) == 0:
+        return np.array([])
+    worst = np.max(pf, axis=0)
+    best = np.min(pf, axis=0)
+    span = worst - best
+    margin = np.maximum(span * 0.1, np.maximum(np.abs(worst) * 0.05, 1e-6))
+    return worst + margin
+
+
+def normalize_reference_point(
+    pareto_front: np.ndarray,
+    reference_point: Optional[np.ndarray] = None,
+) -> np.ndarray:
+    """
+    Return a valid HV reference point that is worse than the current front.
+
+    Benchmark reference points are often chosen around the true Pareto front.
+    Early generations can sit entirely outside that box, making HV exactly
+    zero for many generations. For live diagnostics we expand the reference
+    just enough to dominate the current approximation, while preserving the
+    configured reference point whenever it is already usable.
+    """
+    pf = _as_2d_finite_array(pareto_front)
+    if len(pf) == 0:
+        return np.array([])
+
+    inferred = infer_reference_point(pf)
+    if reference_point is None:
+        return inferred
+
+    ref = np.asarray(reference_point, dtype=float)
+    if ref.shape != (pf.shape[1],) or not np.all(np.isfinite(ref)):
+        return inferred
+
+    return np.maximum(ref, inferred)
+
+
+def filter_nondominated(points: np.ndarray) -> np.ndarray:
+    """Keep objective-unique non-dominated points for minimization."""
+    pts = _as_2d_finite_array(points)
+    if len(pts) <= 1:
+        return pts
+
+    keep = np.ones(len(pts), dtype=bool)
+    for i, p in enumerate(pts):
+        if not keep[i]:
+            continue
+        dominates_p = np.all(pts <= p, axis=1) & np.any(pts < p, axis=1)
+        if np.any(dominates_p):
+            keep[i] = False
+
+    nd = pts[keep]
+    if len(nd) <= 1:
+        return nd
+
+    _, unique_idx = np.unique(np.round(nd, decimals=12), axis=0, return_index=True)
+    return nd[np.sort(unique_idx)]
 
 
 def _hv_2d(pf: np.ndarray, ref: np.ndarray) -> float:
@@ -77,6 +151,28 @@ def _hv_3d_wfg(pf: np.ndarray, ref: np.ndarray) -> float:
     return hv
 
 
+def _hv_recursive(pf: np.ndarray, ref: np.ndarray) -> float:
+    """Exact recursive dominated hypervolume for small objective counts."""
+    pf = filter_nondominated(pf)
+    if len(pf) == 0:
+        return 0.0
+    if pf.shape[1] == 1:
+        return float(max(0.0, ref[0] - np.min(pf[:, 0])))
+    if pf.shape[1] == 2:
+        return _hv_2d(pf, ref)
+
+    sorted_pf = pf[np.argsort(pf[:, 0])]
+    hv = 0.0
+    prev = ref[0]
+    for i in range(len(sorted_pf) - 1, -1, -1):
+        x = sorted_pf[i, 0]
+        width = prev - x
+        if width > 0:
+            hv += width * _hv_recursive(sorted_pf[:i + 1, 1:], ref[1:])
+            prev = x
+    return float(max(hv, 0.0))
+
+
 def _hv_monte_carlo(pf: np.ndarray, ref: np.ndarray,
                     n_samples: int = 50000) -> float:
     """Monte Carlo hypervolume approximation for high-dimensional cases."""
@@ -100,7 +196,13 @@ def compute_igd(approx_front: np.ndarray,
     IGD: average distance from each point in true PF to nearest in approx PF.
     Lower is better.
     """
-    if true_front is None or len(approx_front) == 0 or len(true_front) == 0:
+    if true_front is None:
+        return None
+    approx_front = _as_2d_finite_array(approx_front)
+    true_front = _as_2d_finite_array(true_front)
+    if len(approx_front) == 0 or len(true_front) == 0:
+        return None
+    if approx_front.shape[1] != true_front.shape[1]:
         return None
     dists = []
     for p in true_front:
@@ -110,9 +212,15 @@ def compute_igd(approx_front: np.ndarray,
 
 
 def compute_igd_plus(approx_front: np.ndarray,
-                     true_front: np.ndarray) -> Optional[float]:
+                     true_front: Optional[np.ndarray]) -> Optional[float]:
     """IGD+ (Ishibuchi 2015): uses Pareto-based distance."""
+    if true_front is None:
+        return None
+    approx_front = _as_2d_finite_array(approx_front)
+    true_front = _as_2d_finite_array(true_front)
     if len(approx_front) == 0 or len(true_front) == 0:
+        return None
+    if approx_front.shape[1] != true_front.shape[1]:
         return None
     dists = []
     for p in true_front:
@@ -132,7 +240,13 @@ def compute_gd(approx_front: np.ndarray,
     GD: average distance from each approximation point to nearest true PF point.
     Lower is better.
     """
-    if true_front is None or len(approx_front) == 0 or len(true_front) == 0:
+    if true_front is None:
+        return None
+    approx_front = _as_2d_finite_array(approx_front)
+    true_front = _as_2d_finite_array(true_front)
+    if len(approx_front) == 0 or len(true_front) == 0:
+        return None
+    if approx_front.shape[1] != true_front.shape[1]:
         return None
     dists = []
     for p in approx_front:
@@ -242,8 +356,8 @@ def compute_all_metrics(pareto_front: np.ndarray,
                 ['hypervolume', 'igd', 'igd_plus', 'gd', 'spread',
                  'spacing', 'n_solutions']}
 
-    ref = (np.array(reference_point) if reference_point is not None
-           else np.max(pareto_front, axis=0) * 1.1)
+    ref = (np.array(reference_point, dtype=float) if reference_point is not None
+           else infer_reference_point(pareto_front))
 
     return {
         'hypervolume': compute_hypervolume(pareto_front, ref),

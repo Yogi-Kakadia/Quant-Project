@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useDispatch } from 'react-redux';
 import { createWebSocket } from '../api/client';
-import { initRun, updateGeneration, completeRun, failRun, cancelRun } from '../store/simulationSlice';
+import { initRun, updateGeneration, completeRun, failRun, cancelRun, seedHistory } from '../store/simulationSlice';
 
 export function useSimulationWebSocket(runId, { onComplete, onError } = {}) {
   const dispatch = useDispatch();
@@ -26,18 +26,34 @@ export function useSimulationWebSocket(runId, { onComplete, onError } = {}) {
             algorithm: data.algorithm,
             problem: data.problem,
             maxGen: data.max_gen,
+            fresh: true,  // genuinely new run — wipe any stale history
           }));
           break;
 
         case 'status':
-          // Reconnected mid-run
+          // Reconnected mid-run: restore state but preserve existing history
           if (data.status === 'running') {
             dispatch(initRun({
               runId,
               algorithm: data.algorithm,
               problem: data.problem,
               maxGen: data.max_gen,
+              // no fresh flag — keeps existing history intact
             }));
+            if (data.history?.length > 0) {
+              dispatch(seedHistory({ runId, frames: data.history }));
+            }
+            if (data.current_gen > 0) {
+              dispatch(updateGeneration({
+                runId,
+                generation: data.current_gen,
+                total: data.max_gen,
+                progress: Math.round((data.current_gen / data.max_gen) * 100),
+                paretoFront: data.pareto_front || [],
+                metrics: data.metrics || {},
+                pcaInfo: null,
+              }));
+            }
           }
           break;
 

@@ -99,7 +99,7 @@ class JADE(BaseOptimizer):
                 self.mu_f = (1 - self.c) * self.mu_f + self.c * lehmer_f
             
             # Record history
-            metrics = {'n_pareto': len(self.get_pareto_front(self.population))}
+            metrics = self._compute_metrics()
             snap = self.snapshot("JADE", metrics)
             self.history.append(snap)
             yield snap

@@ -1,43 +1,42 @@
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Legend, RadarChart, Radar, PolarGrid,
-  PolarAngleAxis, PolarRadiusAxis,
+  PolarAngleAxis, PolarRadiusAxis, Cell,
 } from 'recharts';
 
 const COLORS = {
-  'PMODE': '#6366f1',
+  'PMODE':    '#6366f1',
   'HECO-PDE': '#22c55e',
-  'MODE': '#f59e0b',
-  'NSGA-II': '#ef4444',
+  'MODE':     '#f59e0b',
+  'NSGA-II':  '#ef4444',
 };
-const getColor = (name, idx) => COLORS[name] || ['#8b5cf6', '#06b6d4', '#ec4899'][idx % 3];
+const getColor = (name, idx) =>
+  COLORS[name] || ['#8b5cf6', '#06b6d4', '#ec4899', '#f43f5e'][idx % 4];
 
 export function MetricComparisonBar({ data, metric = 'hypervolume' }) {
   const algorithms = Object.keys(data?.metrics?.[metric] || {});
+  if (!algorithms.length) return null;
+
   const chartData = algorithms.map((alg, i) => ({
     algorithm: alg,
-    mean: data.metrics[metric][alg]?.mean,
-    std: data.metrics[metric][alg]?.std,
-    final: data.metrics[metric][alg]?.final,
+    value: data.metrics[metric][alg]?.final ?? data.metrics[metric][alg]?.mean ?? 0,
     color: getColor(alg, i),
   }));
 
   return (
-    <div className="card" style={{ height: 300 }}>
-      <h3 style={{ margin: '0 0 16px', fontSize: '0.875rem', fontWeight: 600 }}>
-        {metric.toUpperCase()} Comparison
-      </h3>
-      <ResponsiveContainer width="100%" height={220}>
-        <BarChart data={chartData} layout="vertical">
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-          <XAxis type="number" tick={{ fill: '#94a3b8', fontSize: 11 }}
-            tickFormatter={v => v?.toFixed(4)} />
-          <YAxis dataKey="algorithm" type="category" width={80} tick={{ fill: '#94a3b8', fontSize: 11 }} />
-          <Tooltip formatter={v => v?.toFixed(6)} />
-          <Bar dataKey="mean" name="Mean" radius={[0, 4, 4, 0]}>
-            {chartData.map((d, i) => (
-              <Bar key={i} fill={d.color} />
-            ))}
+    <div style={{ padding: '14px 16px', background: 'white', borderRadius: 8, border: '1px solid #e2e8f0', height: 260 }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>
+        {metric.toUpperCase()} — Final Values
+      </div>
+      <ResponsiveContainer width="100%" height={200}>
+        <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+          <XAxis type="number" tick={{ fill: '#94a3b8', fontSize: 10 }}
+            tickFormatter={v => Math.abs(v) < 0.001 ? v.toExponential(1) : v.toFixed(3)} />
+          <YAxis dataKey="algorithm" type="category" width={80} tick={{ fill: '#475569', fontSize: 11, fontWeight: 600 }} />
+          <Tooltip formatter={v => v?.toFixed(6)} contentStyle={{ fontSize: 11, borderRadius: 6 }} />
+          <Bar dataKey="value" name="Final" radius={[0, 4, 4, 0]}>
+            {chartData.map((d, i) => <Cell key={i} fill={d.color} />)}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -50,8 +49,8 @@ export function AlgorithmRadar({ data }) {
 
   const metrics = ['hypervolume', 'igd', 'gd', 'spread'];
   const algorithms = Object.keys(data.metrics.hypervolume || {});
+  if (!algorithms.length) return null;
 
-  // Normalize each metric to 0-1 for radar display
   const normalized = {};
   metrics.forEach(m => {
     const vals = algorithms.map(a => data.metrics[m]?.[a]?.final || 0);
@@ -61,11 +60,8 @@ export function AlgorithmRadar({ data }) {
     algorithms.forEach(a => {
       if (!normalized[a]) normalized[a] = {};
       const raw = data.metrics[m]?.[a]?.final || 0;
-      // For IGD/GD/spread, lower is better — invert
       const inverted = ['igd', 'gd', 'spread'].includes(m);
-      normalized[a][m] = inverted
-        ? 1 - (raw - min) / range
-        : (raw - min) / range;
+      normalized[a][m] = inverted ? 1 - (raw - min) / range : (raw - min) / range;
     });
   });
 
@@ -76,31 +72,25 @@ export function AlgorithmRadar({ data }) {
   });
 
   return (
-    <div className="card" style={{ height: 340 }}>
-      <h3 style={{ margin: '0 0 12px', fontSize: '0.875rem', fontWeight: 600 }}>
+    <div style={{ padding: '14px 16px', background: 'white', borderRadius: 8, border: '1px solid #e2e8f0', height: 320 }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 4 }}>
         Algorithm Profile Radar
-      </h3>
-      <p style={{ margin: '0 0 12px', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-        Normalized 0-100. Higher = better for all metrics (IGD/GD/spread inverted).
-      </p>
-      <ResponsiveContainer width="100%" height={250}>
+      </div>
+      <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 8 }}>
+        Normalized 0–100. Higher = better for all axes (IGD/GD/spread inverted).
+      </div>
+      <ResponsiveContainer width="100%" height={240}>
         <RadarChart data={radarData} outerRadius="70%">
-          <PolarGrid stroke="var(--border)" />
-          <PolarAngleAxis dataKey="metric" tick={{ fill: '#94a3b8', fontSize: 11 }} />
+          <PolarGrid stroke="#e2e8f0" />
+          <PolarAngleAxis dataKey="metric" tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }} />
           <PolarRadiusAxis domain={[0, 100]} tick={{ fill: '#94a3b8', fontSize: 9 }} />
           {algorithms.map((alg, i) => (
-            <Radar
-              key={alg}
-              name={alg}
-              dataKey={alg}
-              stroke={getColor(alg, i)}
-              fill={getColor(alg, i)}
-              fillOpacity={0.15}
-              strokeWidth={2}
-            />
+            <Radar key={alg} name={alg} dataKey={alg}
+              stroke={getColor(alg, i)} fill={getColor(alg, i)}
+              fillOpacity={0.15} strokeWidth={2} />
           ))}
-          <Legend wrapperStyle={{ fontSize: '0.8rem' }} />
-          <Tooltip />
+          <Legend wrapperStyle={{ fontSize: 11 }} />
+          <Tooltip contentStyle={{ fontSize: 11, borderRadius: 6 }} />
         </RadarChart>
       </ResponsiveContainer>
     </div>
@@ -112,35 +102,38 @@ export function WilcoxonTable({ data, metric = 'hypervolume' }) {
   if (!tests) return null;
 
   return (
-    <div className="card">
-      <h3 style={{ margin: '0 0 12px', fontSize: '0.875rem', fontWeight: 600 }}>
-        Wilcoxon Rank-Sum Test — {metric.toUpperCase()}
-      </h3>
-      <p style={{ margin: '0 0 12px', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+    <div style={{ padding: '14px 16px', background: 'white', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 4 }}>
+        Wilcoxon Rank-Sum — {metric.toUpperCase()}
+      </div>
+      <div style={{ fontSize: 10, color: '#94a3b8', marginBottom: 10 }}>
         Pairwise statistical significance tests (α = 0.05)
-      </p>
+      </div>
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
             <tr>
-              <th style={{ textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid var(--border)', color: 'var(--text-secondary)' }}>Comparison</th>
-              <th style={{ textAlign: 'right', padding: '6px 8px', borderBottom: '1px solid var(--border)', color: 'var(--text-secondary)' }}>p-value</th>
-              <th style={{ textAlign: 'center', padding: '6px 8px', borderBottom: '1px solid var(--border)', color: 'var(--text-secondary)' }}>Significant?</th>
+              {['Comparison', 'p-value', 'Significant?'].map(h => (
+                <th key={h} style={{
+                  textAlign: h === 'Significant?' ? 'center' : h === 'p-value' ? 'right' : 'left',
+                  padding: '6px 8px', borderBottom: '1px solid #e2e8f0',
+                  color: '#64748b', fontSize: 11, fontWeight: 600,
+                }}>{h}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
             {Object.entries(tests).map(([key, result]) => (
-              <tr key={key} style={{ borderBottom: '1px solid var(--border)' }}>
-                <td style={{ padding: '6px 8px', fontFamily: 'monospace' }}>{key.replace(/_vs_/, ' vs ')}</td>
-                <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace' }}>
+              <tr key={key} style={{ borderBottom: '1px solid #f8fafc' }}>
+                <td style={{ padding: '6px 8px', fontFamily: 'monospace', fontSize: 11, color: '#334155' }}>
+                  {key.replace(/_vs_/, ' vs ')}
+                </td>
+                <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: 11 }}>
                   {result.p_value?.toFixed(6) ?? '—'}
                 </td>
                 <td style={{ padding: '6px 8px', textAlign: 'center' }}>
                   {result.significant == null ? '—' : (
-                    <span style={{
-                      color: result.significant ? '#22c55e' : '#94a3b8',
-                      fontWeight: result.significant ? 700 : 400,
-                    }}>
+                    <span style={{ color: result.significant ? '#22c55e' : '#94a3b8', fontWeight: result.significant ? 700 : 400 }}>
                       {result.significant ? '✓ Yes' : '✗ No'}
                     </span>
                   )}

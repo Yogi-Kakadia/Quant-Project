@@ -66,19 +66,25 @@ class FinancialProcessor:
             return None
             
         cov_matrix = cls.estimate_covariance(returns_df, method=method)
+        corr_matrix = returns_df.corr()
         pca_data = cls.perform_pca(cov_matrix)
         
         # Save to DB
-        cov_obj = MarketCovarianceMatrix.objects.create(
+        cov_obj, _ = MarketCovarianceMatrix.objects.update_or_create(
             universe=universe,
             estimation_date=pd.Timestamp.now().date(),
             method=method,
-            matrix_data={
-                'tickers': tickers,
-                'values': cov_matrix.values.tolist()
+            defaults={
+                'matrix_data': {
+                    'tickers': cov_matrix.columns.tolist(),
+                    'values': cov_matrix.values.tolist(),
+                    'correlation_values': corr_matrix.loc[
+                        cov_matrix.columns, cov_matrix.columns
+                    ].values.tolist(),
+                },
+                'pca_components': pca_data,
+                'condition_number': float(np.linalg.cond(cov_matrix.values)),
             },
-            pca_components=pca_data,
-            condition_number=float(np.linalg.cond(cov_matrix.values))
         )
         
         return cov_obj

@@ -1,7 +1,7 @@
 import axios from 'axios';
 
-const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8001/api';
-const WS_BASE = process.env.REACT_APP_WS_URL || 'ws://localhost:8001';
+const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8002/api';
+const WS_BASE = process.env.REACT_APP_WS_URL || 'ws://localhost:8002';
 
 export const api = axios.create({
   baseURL: BASE_URL,
@@ -34,6 +34,7 @@ export const runsAPI = {
   cancel: (id) => api.post(`/experiments/runs/${id}/cancel/`),
   paretoAnimation: (id) => api.get(`/experiments/runs/${id}/pareto_animation/`),
   pcaAnalysis: (id) => api.get(`/experiments/runs/${id}/pca_analysis/`),
+  getGenerations: (id) => api.get(`/experiments/generations/?run=${id}`),
 };
 
 export const problemsAPI = {

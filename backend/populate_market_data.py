@@ -42,11 +42,13 @@ def populate_data():
         }
     )
     
-    if created:
+    if assets:
         universe.assets.set(assets)
+        universe.save(update_fields=['updated_at'])
+    if created:
         print(f"Created universe: {universe.name}")
     else:
-        print(f"Universe {universe.name} already exists.")
+        print(f"Universe {universe.name} already exists. Assigned {len(assets)} assets.")
 
     # Process analytics
     print("Computing covariance and PCA factors...")

@@ -1,154 +1,178 @@
 import { useState, useEffect } from 'react';
 import { algorithmsAPI } from '../api/client';
+import PageHeader from '../components/Common/PageHeader';
 
 const PARAM_DESCRIPTIONS = {
-  pop_size: 'Size of the population. Larger = better exploration, slower convergence.',
-  max_gen: 'Maximum number of generations to run.',
-  F: 'DE scaling factor F ∈ [0,1]. Controls mutation step size.',
-  CR: 'Crossover probability CR ∈ [0,1]. Higher = more aggressive crossover.',
-  pca_interval: 'How often (in generations) to refit PCA on the population.',
-  pca_components: 'Number of principal components to retain. 0 = auto (all).',
-  n_neighbors: 'Neighborhood size for MOEA/D subproblem updates.',
-  archive_size: 'Max size of external Pareto archive.',
-  epsilon_0: 'Initial epsilon for relaxed constraint feasibility (epsilon-constraint method).',
-  seed: 'Random seed for reproducibility.',
+  pop_size:      'Population size. Larger = better exploration, slower convergence.',
+  max_gen:       'Maximum number of generations to run.',
+  F:             'DE scaling factor F ∈ [0,1]. Controls mutation step size.',
+  CR:            'Crossover probability CR ∈ [0,1]. Higher = more aggressive recombination.',
+  pca_interval:  'Generations between PCA refits on the population.',
+  pca_components:'Principal components to retain. 0 = auto (all significant).',
+  n_neighbors:   'MOEA/D neighborhood size for subproblem updates.',
+  archive_size:  'Max capacity of the external Pareto archive.',
+  epsilon_0:     'Initial ε for relaxed feasibility (epsilon-constraint method).',
+  seed:          'Random seed for reproducibility.',
 };
+
+const ALGO_DETAILS = {
+  PMODE: {
+    steps: [
+      'Initialise population X of size N using Latin Hypercube Sampling',
+      'Every pca_interval gens: fit PCA on decision matrix X (N × d)',
+      'For each individual i: select r1, r2, r3 ≠ i uniformly at random',
+      'Standard mutation: v_std = x_r1 + F · (x_r2 − x_r3)',
+      'PCA projection: v_pca = μ + Vc·Vc^T·(v_std − μ)',
+      'Blend: v = 0.5·v_std + 0.5·v_pca  (α = 0.5)',
+      'Binomial crossover with CR → trial vector u',
+      'NSGA-II selection: combine parents + offspring (2N), keep best N by rank + crowding',
+    ],
+  },
+  'HECO-PDE': {
+    steps: [
+      'Generate N weight vectors λ uniformly distributed on the simplex',
+      'Each weight vector defines one Tchebycheff scalarisation subproblem',
+      'For subproblem i: find T nearest neighbours N(i) by Euclidean distance on λ',
+      'Apply PCA-guided DE mutation using 3 parents from N(i)',
+      'Epsilon-constraint feasibility: ε starts at ε₀, tightens to 0 over T generations',
+      'Update neighbour solutions if offspring improves their scalarised fitness',
+      'Insert feasible non-dominated offspring into external Pareto archive',
+    ],
+  },
+};
+
+function CategoryPill({ cat }) {
+  const isPrimary = cat === 'PCA-DE Family';
+  return (
+    <span style={{
+      fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 100,
+      background: isPrimary ? 'var(--accent-bg)' : 'var(--bg)',
+      color:      isPrimary ? 'var(--accent)'    : 'var(--text-3)',
+      border: `1px solid ${isPrimary ? '#c7d2fe' : 'var(--border)'}`,
+      textTransform: 'uppercase', letterSpacing: '0.06em',
+    }}>
+      {cat}
+    </span>
+  );
+}
 
 export default function Algorithms() {
   const [algorithms, setAlgorithms] = useState([]);
   const [selected, setSelected] = useState(null);
 
   useEffect(() => {
-    algorithmsAPI.list().then(r => setAlgorithms(r.data.algorithms || []));
+    algorithmsAPI.list()
+      .then(r => {
+        const list = r.data.algorithms || [];
+        setAlgorithms(list);
+        if (list.length) setSelected(list[0].name);
+      })
+      .catch(() => {});
   }, []);
 
-  const selectedAlg = algorithms.find(a => a.name === selected) || algorithms[0];
+  const alg = algorithms.find(a => a.name === selected) || algorithms[0];
+  const detail = ALGO_DETAILS[alg?.name];
 
   return (
-    <div style={{ padding: '2rem', maxWidth: 1100 }}>
-      <h1 style={{ margin: '0 0 0.5rem', fontSize: '1.4rem', fontWeight: 800 }}>Algorithms</h1>
-      <p style={{ margin: '0 0 2rem', color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
-        All algorithms implemented from the paper and reference baselines
-      </p>
+    <div>
+      <PageHeader
+        title="Algorithms"
+        subtitle="All metaheuristics from the paper and reference baselines"
+      />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '1.5rem' }}>
-        {/* List */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {algorithms.map(alg => (
+      <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 20, alignItems: 'start' }}>
+
+        {/* Left: algorithm list */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {algorithms.map(a => (
             <button
-              key={alg.name}
-              onClick={() => setSelected(alg.name)}
+              key={a.name}
+              onClick={() => setSelected(a.name)}
               style={{
-                background: selected === alg.name ? 'rgba(99,102,241,0.1)' : 'var(--bg-secondary)',
-                border: `1px solid ${selected === alg.name ? 'var(--accent)' : 'var(--border)'}`,
-                borderRadius: 10, padding: '1rem', cursor: 'pointer', textAlign: 'left',
-                transition: 'all 0.15s', color: 'var(--text-primary)',
+                display: 'flex', flexDirection: 'column', gap: 6,
+                padding: '12px 14px', borderRadius: 8, cursor: 'pointer', textAlign: 'left',
+                background: selected === a.name ? 'var(--accent-bg)' : 'var(--surface)',
+                border: `1px solid ${selected === a.name ? 'var(--accent)' : 'var(--border)'}`,
+                transition: 'all 0.12s',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <strong style={{ color: selected === alg.name ? 'var(--accent-hover)' : 'var(--text-primary)' }}>
-                  {alg.name}
-                </strong>
-                <span style={{
-                  fontSize: '0.7rem', fontWeight: 700,
-                  background: alg.category === 'PCA-DE Family' ? 'rgba(99,102,241,0.2)' : 'rgba(148,163,184,0.15)',
-                  color: alg.category === 'PCA-DE Family' ? '#818cf8' : '#94a3b8',
-                  padding: '2px 7px', borderRadius: 4,
-                }}>
-                  {alg.category}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontWeight: 700, fontSize: 13, color: selected === a.name ? 'var(--accent)' : 'var(--text)' }}>
+                  {a.name}
                 </span>
+                <CategoryPill cat={a.category} />
               </div>
-              <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                {alg.description?.slice(0, 90)}...
-              </p>
+              <span style={{ fontSize: 11, color: 'var(--text-3)', lineHeight: 1.5 }}>
+                {a.description?.slice(0, 70)}…
+              </span>
             </button>
           ))}
         </div>
 
-        {/* Detail */}
-        {selectedAlg && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-                <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>{selectedAlg.name}</h2>
-                <span style={{
-                  background: selectedAlg.category === 'PCA-DE Family' ? 'rgba(99,102,241,0.2)' : 'rgba(148,163,184,0.15)',
-                  color: selectedAlg.category === 'PCA-DE Family' ? '#818cf8' : '#94a3b8',
-                  padding: '4px 10px', borderRadius: 6, fontSize: '0.8rem', fontWeight: 600,
-                }}>
-                  {selectedAlg.category}
-                </span>
+        {/* Right: detail panel */}
+        {alg ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+
+            {/* Header card */}
+            <div className="card card-body">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>{alg.name}</h2>
+                  {alg.full_name && (
+                    <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>{alg.full_name}</div>
+                  )}
+                </div>
+                <CategoryPill cat={alg.category} />
               </div>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0 0 0.75rem', lineHeight: 1.6 }}>
-                {selectedAlg.full_name}
+              <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--text-2)', lineHeight: 1.7 }}>
+                {alg.description}
               </p>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', margin: '0 0 1rem', lineHeight: 1.6 }}>
-                {selectedAlg.description}
-              </p>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', borderTop: '1px solid var(--border)', paddingTop: '0.75rem' }}>
-                📄 {selectedAlg.paper}
-              </div>
+              {alg.paper && (
+                <div style={{ paddingTop: 10, borderTop: '1px solid var(--border-sub)', fontSize: 11, color: 'var(--text-3)' }}>
+                  <span style={{ fontWeight: 700, marginRight: 6 }}>Reference:</span>{alg.paper}
+                </div>
+              )}
             </div>
 
-            {/* Algorithm-specific details */}
-            {selectedAlg.name === 'PMODE' && (
-              <div className="card">
-                <h3 style={{ margin: '0 0 0.75rem', fontSize: '0.9rem', fontWeight: 700 }}>PCA-Projection Operator</h3>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.8 }}>
-                  <p style={{ margin: '0 0 0.5rem' }}>Each generation (every <code style={{ background: 'var(--bg-primary)', padding: '1px 5px', borderRadius: 3 }}>pca_interval</code> gens):</p>
-                  <ol style={{ margin: 0, paddingLeft: '1.5rem' }}>
-                    <li>Fit PCA on population decision matrix X (n × d)</li>
-                    <li>Extract top-k principal components (eigenvectors of cov(X))</li>
-                    <li>For each individual i, select r1, r2, r3 ≠ i</li>
-                    <li>Compute: <code style={{ background: 'var(--bg-primary)', padding: '1px 4px', borderRadius: 3 }}>v_std = x_r1 + F·(x_r2 - x_r3)</code></li>
-                    <li>Project: <code style={{ background: 'var(--bg-primary)', padding: '1px 4px', borderRadius: 3 }}>v_pca = μ + Vc·Vc^T·(v_std - μ)</code></li>
-                    <li>Blend: <code style={{ background: 'var(--bg-primary)', padding: '1px 4px', borderRadius: 3 }}>v = 0.5·v_std + 0.5·v_pca</code></li>
-                    <li>Binomial crossover → trial vector → evaluate</li>
-                    <li>NSGA-II selection (2N → N by rank + crowding distance)</li>
-                  </ol>
-                </div>
-              </div>
-            )}
-
-            {selectedAlg.name === 'HECO-PDE' && (
-              <div className="card">
-                <h3 style={{ margin: '0 0 0.75rem', fontSize: '0.9rem', fontWeight: 700 }}>Decomposition + Epsilon-Constraint</h3>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.8 }}>
-                  <ol style={{ margin: 0, paddingLeft: '1.5rem' }}>
-                    <li>Generate N weight vectors λ uniformly on simplex</li>
-                    <li>Each weight vector = one subproblem (Tchebycheff scalarization)</li>
-                    <li>For subproblem i: find k nearest neighbors N(i)</li>
-                    <li>PCA-guided DE mutation from 3 neighborhood parents</li>
-                    <li>Epsilon-constraint: relax feasibility to ε₀, tighten over time to 0</li>
-                    <li>Update neighbors if offspring improves scalarized fitness</li>
-                    <li>Maintain external Pareto archive of feasible non-dominated solutions</li>
-                  </ol>
-                </div>
+            {/* Algorithm steps */}
+            {detail && (
+              <div className="card card-body">
+                <div className="section-title">How it works</div>
+                <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {detail.steps.map((step, i) => (
+                    <li key={i} style={{ fontSize: 12, color: 'var(--text-2)', lineHeight: 1.6 }}>
+                      {step}
+                    </li>
+                  ))}
+                </ol>
               </div>
             )}
 
             {/* Parameters */}
-            <div className="card">
-              <h3 style={{ margin: '0 0 1rem', fontSize: '0.9rem', fontWeight: 700 }}>Parameters</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {Object.entries(selectedAlg.params || {}).map(([key, param]) => (
-                  <div key={key} style={{
-                    background: 'var(--bg-primary)', borderRadius: 8, padding: '0.75rem',
-                    border: '1px solid var(--border)',
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                      <code style={{ fontWeight: 700, color: 'var(--accent-hover)', fontSize: '0.85rem' }}>{key}</code>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                        default: <strong style={{ color: 'var(--text-primary)' }}>{param.default ?? 'None'}</strong>
-                        {param.min != null && ` · range: [${param.min}, ${param.max}]`}
+            {alg.params && Object.keys(alg.params).length > 0 && (
+              <div className="card card-body">
+                <div className="section-title">Parameters</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {Object.entries(alg.params).map(([key, param]) => (
+                    <div key={key} style={{ display: 'grid', gridTemplateColumns: '140px 90px 1fr', gap: 12, alignItems: 'center', padding: '9px 12px', background: 'var(--bg)', borderRadius: 6, border: '1px solid var(--border-sub)' }}>
+                      <code style={{ fontWeight: 700, color: 'var(--accent)', fontSize: 12 }}>{key}</code>
+                      <span style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600 }}>
+                        default: <span style={{ color: 'var(--text-2)' }}>{param.default ?? 'auto'}</span>
+                        {param.min != null && <><br />[{param.min}, {param.max}]</>}
+                      </span>
+                      <span style={{ fontSize: 11, color: 'var(--text-2)', lineHeight: 1.5 }}>
+                        {param.description || PARAM_DESCRIPTIONS[key] || ''}
                       </span>
                     </div>
-                    <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                      {param.description || PARAM_DESCRIPTIONS[key]}
-                    </p>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
+            )}
+          </div>
+        ) : (
+          <div className="card">
+            <div className="empty-state" style={{ height: 200 }}>
+              <div className="empty-state-title">Loading algorithms…</div>
             </div>
           </div>
         )}
